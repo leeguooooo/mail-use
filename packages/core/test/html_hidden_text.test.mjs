@@ -42,6 +42,21 @@ describe("_htmlToText drops text hidden from the reader", () => {
     expect(_htmlToText(`<div title="example style='display:none'">Invoice 123</div>`)).toBe("Invoice 123");
   });
 
+  it("does not throw on an out-of-range character reference", () => {
+    expect(_htmlToText('<div style="color:&#x110000;">Invoice</div>')).toBe("Invoice");
+    expect(_htmlToText('<div style="color:&#1114112;">Invoice</div>')).toBe("Invoice");
+  });
+
+  it("reads an attribute that follows a quoted value with no space", () => {
+    expect(_htmlToText('<div id=""hidden>secret</div><p>shown</p>')).toBe("shown");
+    expect(_htmlToText('<div a="x"style="display:none">secret</div><p>shown</p>')).toBe("shown");
+  });
+
+  it("finds the textarea close tag when lowercasing would shift offsets", () => {
+    const pad = "\u0130".repeat(30);
+    expect(_htmlToText(`${pad}<div hidden><textarea></div></TEXTAREA>secret</div><p>shown</p>`)).toBe(`${pad} shown`);
+  });
+
   it("leaves visible and look-alike styles alone", () => {
     expect(_htmlToText('<div style="display:block">shown</div>')).toBe("shown");
     expect(_htmlToText('<td style="mso-display:none">outlook</td>')).toBe("outlook");

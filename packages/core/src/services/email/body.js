@@ -8,10 +8,12 @@ function _stripUrls(text) {
 const _VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 
 // Decode the character references a style value may use to spell a keyword.
+// Out-of-range numbers become U+FFFD: fromCodePoint would throw on them.
 function _decodeAttr(v) {
+  const char = (n) => (n > 0x10ffff ? "\ufffd" : String.fromCodePoint(n || 32));
   return v
-    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16) || 32))
-    .replace(/&#(\d+);?/g, (_, n) => String.fromCodePoint(Number(n) || 32))
+    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => char(parseInt(h, 16)))
+    .replace(/&#(\d+);?/g, (_, n) => char(Number(n)))
     .replace(/&colon;/gi, ":")
     .replace(/&semi;/gi, ";")
     .replace(/&amp;/gi, "&");
@@ -21,7 +23,7 @@ function _decodeAttr(v) {
 // visibility:hidden, or the bare `hidden` attribute. Attributes are read one at
 // a time, so text inside another attribute's value is not mistaken for one.
 function _isHiddenTag(tag) {
-  const attrRe = /\s([^\s"'=/>]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/g;
+  const attrRe = /([^\s"'=/>]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/g;
   const body = tag.replace(/^<\/?[^\s/>]+/, "");
   let a;
   while ((a = attrRe.exec(body))) {
@@ -50,8 +52,11 @@ function _dropHiddenElements(html) {
     const closing = m[1] === "/";
     const name = m[2].toLowerCase();
     if (hidden && !closing && (name === "textarea" || name === "title")) {
-      const end = html.toLowerCase().indexOf(`</${name}`, tagRe.lastIndex);
-      tagRe.lastIndex = end < 0 ? html.length : end;
+      // Search in place: a lowercased copy costs O(n) each time and can differ in length.
+      const endRe = new RegExp(`</${name}`, "gi");
+      endRe.lastIndex = tagRe.lastIndex;
+      const end = endRe.exec(html);
+      tagRe.lastIndex = end ? end.index : html.length;
       continue;
     }
     const opensBlock = !closing && !_VOID_TAGS.has(name);
