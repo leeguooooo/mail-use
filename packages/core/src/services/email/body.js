@@ -7,13 +7,32 @@ function _stripUrls(text) {
 
 const _VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 
+// Decode the character references a style value may use to spell a keyword.
+function _decodeAttr(v) {
+  return v
+    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16) || 32))
+    .replace(/&#(\d+);?/g, (_, n) => String.fromCodePoint(Number(n) || 32))
+    .replace(/&colon;/gi, ":")
+    .replace(/&semi;/gi, ";")
+    .replace(/&amp;/gi, "&");
+}
+
 // True when an opening tag hides its element inline: style display:none or
-// visibility:hidden, or the bare `hidden` attribute.
+// visibility:hidden, or the bare `hidden` attribute. Attributes are read one at
+// a time, so text inside another attribute's value is not mistaken for one.
 function _isHiddenTag(tag) {
-  const style = tag.match(/\sstyle\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i);
-  if (style && /(^|[;"'\s])(display\s*:\s*none|visibility\s*:\s*hidden)\b/i.test(style[1])) return true;
-  const bare = tag.replace(/=\s*("[^"]*"|'[^']*'|[^\s>]+)/g, "=");
-  return /\shidden(?=[\s/>=])/i.test(bare);
+  const attrRe = /\s([^\s"'=/>]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/g;
+  const body = tag.replace(/^<\/?[^\s/>]+/, "");
+  let a;
+  while ((a = attrRe.exec(body))) {
+    const name = a[1].toLowerCase();
+    if (name === "hidden") return true;
+    if (name === "style" && a[2]) {
+      const value = _decodeAttr(a[2].replace(/^["']|["']$/g, ""));
+      if (/(^|[;\s])(display\s*:\s*none|visibility\s*:\s*hidden)\b/i.test(value)) return true;
+    }
+  }
+  return false;
 }
 
 // Drop elements a mail client would not show (see _isHiddenTag), with their
@@ -30,7 +49,12 @@ function _dropHiddenElements(html) {
   while ((m = tagRe.exec(html))) {
     const closing = m[1] === "/";
     const name = m[2].toLowerCase();
-    const opensBlock = !closing && !_VOID_TAGS.has(name) && !/\/\s*>$/.test(m[0]);
+    if (hidden && !closing && (name === "textarea" || name === "title")) {
+      const end = html.toLowerCase().indexOf(`</${name}`, tagRe.lastIndex);
+      tagRe.lastIndex = end < 0 ? html.length : end;
+      continue;
+    }
+    const opensBlock = !closing && !_VOID_TAGS.has(name);
     if (!hidden) {
       if (closing || !_isHiddenTag(m[0])) continue;
       out += html.slice(last, m.index) + " ";
