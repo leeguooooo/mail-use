@@ -61,4 +61,14 @@ describe("_htmlToText drops text hidden from the reader", () => {
     expect(_htmlToText('<div style="display:block">shown</div>')).toBe("shown");
     expect(_htmlToText('<td style="mso-display:none">outlook</td>')).toBe("outlook");
   });
+
+  it("uses source order and importance for inline visibility declarations", () => {
+    const text = (style) => _htmlToText(`<div style="${style}">Invoice</div><p>Footer</p>`);
+    expect(text("display:none;display:block")).toBe("Invoice\nFooter");
+    expect(text("display:none!important;display:block")).toBe("Footer");
+    expect(text("display:none;display:unknown")).toBe("Footer");
+    expect(text("visibility:hidden !important;visibility:visible !important")).toBe("Invoice\nFooter");
+    expect(text("display:none;visibility:visible")).toBe("Footer");
+    expect(text("font-family:'a;display:none;b'")).toBe("Invoice\nFooter");
+  });
 });

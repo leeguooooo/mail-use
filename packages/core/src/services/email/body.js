@@ -19,6 +19,36 @@ function _decodeAttr(v) {
     .replace(/&amp;/gi, "&");
 }
 
+const _CSS_WIDE_KEYWORDS = new Set(["inherit", "initial", "unset", "revert", "revert-layer"]);
+const _DISPLAY_KEYWORDS = new Set([
+  "none", "contents", "block", "inline", "run-in", "flow", "flow-root", "table", "flex", "grid",
+  "ruby", "list-item", "inline-block", "inline-table", "inline-flex", "inline-grid",
+  "table-row-group", "table-header-group", "table-footer-group", "table-row", "table-cell",
+  "table-column-group", "table-column", "table-caption", "ruby-base", "ruby-text",
+  "ruby-base-container", "ruby-text-container", "-webkit-box", "-webkit-inline-box",
+]);
+const _VISIBILITY_KEYWORDS = new Set(["hidden", "visible", "collapse"]);
+
+function _hiddenInlineStyle(style) {
+  // A quoted value can contain literal semicolons and property names.
+  const declarations = style.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\//g,
+    (part) => part.startsWith("/*") ? " " : '""');
+  const effective = new Map();
+  for (const declaration of declarations.split(";")) {
+    const match = /^\s*(display|visibility)\s*:\s*([\w-]+(?:\s+[\w-]+)*)\s*(!\s*important)?\s*$/i.exec(declaration);
+    if (!match) continue;
+    const property = match[1].toLowerCase();
+    const value = match[2].toLowerCase();
+    const keywords = property === "display" ? _DISPLAY_KEYWORDS : _VISIBILITY_KEYWORDS;
+    const displayPair = property === "display" && /^(block|inline|run-in)\s+(flow|flow-root|flex|grid|table|ruby)$/.test(value);
+    if (!(_CSS_WIDE_KEYWORDS.has(value) || keywords.has(value) || displayPair)) continue;
+    const important = Boolean(match[3]);
+    if (!important && effective.get(property)?.important) continue;
+    effective.set(property, { value, important });
+  }
+  return effective.get("display")?.value === "none" || effective.get("visibility")?.value === "hidden";
+}
+
 // True when an opening tag hides its element inline: style display:none or
 // visibility:hidden, or the bare `hidden` attribute. Attributes are read one at
 // a time, so text inside another attribute's value is not mistaken for one.
@@ -31,7 +61,7 @@ function _isHiddenTag(tag) {
     if (name === "hidden") return true;
     if (name === "style" && a[2]) {
       const value = _decodeAttr(a[2].replace(/^["']|["']$/g, ""));
-      if (/(^|[;\s])(display\s*:\s*none|visibility\s*:\s*hidden)\b/i.test(value)) return true;
+      if (_hiddenInlineStyle(value)) return true;
     }
   }
   return false;
