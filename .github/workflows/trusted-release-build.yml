@@ -25,6 +25,10 @@ on:
         description: Unique suffix of the one-job release runner label
         required: true
         type: string
+      upload_candidate:
+        description: Upload to Actions storage (when disabled, collect out/ from the runner before disposal)
+        default: true
+        type: boolean
 
 permissions: {}
 
@@ -119,6 +123,7 @@ jobs:
           predicate-path: ${{ runner.temp }}/release-provenance.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.upload_candidate
         with:
           name: mail-use-${{ inputs.target }}
           path: out/*
