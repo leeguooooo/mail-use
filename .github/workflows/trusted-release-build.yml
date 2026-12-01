@@ -1,0 +1,130 @@
+name: Trusted release build
+run-name: Build ${{ inputs.tag }} for ${{ inputs.target }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vX.Y.Z)
+        required: true
+        type: string
+      source_sha:
+        description: Full reviewed commit for the tag
+        required: true
+        type: string
+      target:
+        description: Native SEA build target
+        required: true
+        type: choice
+        options:
+          - darwin-arm64
+          - darwin-x64
+          - linux-arm64-gnu
+          - linux-x64-gnu
+      runner_id:
+        description: Unique suffix of the one-job release runner label
+        required: true
+        type: string
+      upload_candidate:
+        description: Upload to Actions storage (when disabled, collect out/ from the runner before disposal)
+        default: true
+        type: boolean
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: mail-use-release-${{ inputs.runner_id }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      TARGET: ${{ inputs.target }}
+      MAILBOX_TEST_MODE: '1'
+      MAILBOX_NO_DAEMON: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Validate release inputs
+        run: |
+          set -eu
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify source and release tag
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")" = "$SOURCE_SHA"
+          git merge-base --is-ancestor "$SOURCE_SHA" origin/main
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.23.0'
+          architecture: ${{ contains(inputs.target, 'arm64') && 'arm64' || 'x64' }}
+
+      - name: Test and build the native SEA
+        run: |
+          set -euo pipefail
+          unset ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL
+          platform="$(node -p 'process.platform + "-" + process.arch')"
+          test "$platform" = "${TARGET%-gnu}"
+          npm install --prefix "$RUNNER_TEMP/mail-use-build-tools" --ignore-scripts --no-audit --no-fund pnpm@10.34.9
+          export PATH="$RUNNER_TEMP/mail-use-build-tools/node_modules/.bin:$PATH"
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm test
+          version="${RELEASE_TAG#v}"
+          printf 'module.exports = "%s";\n' "$version" > packages/cli/src/_version.js
+          node scripts/build_binary.js --skip-install --skip-tests
+          test "$(dist/mail-use --version)" = "$version"
+          mkdir -p out
+          tar -czf "out/mail-use-$TARGET.tar.gz" -C dist mail-use
+          cd out
+          shasum -a 256 "mail-use-$TARGET.tar.gz" > "mail-use-$TARGET.tar.gz.sha256"
+          shasum -a 256 -c "mail-use-$TARGET.tar.gz.sha256"
+
+      - name: Generate GitHub build provenance
+        uses: actions/attest-build-provenance/predicate@1176ef556905f349f669722abf30bce1a6e16e01
+        id: provenance
+
+      - name: Record the tagged source alongside the workflow revision
+        env:
+          PREDICATE: ${{ steps.provenance.outputs.predicate }}
+        run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const { PREDICATE, GITHUB_REPOSITORY, RELEASE_TAG, SOURCE_SHA, RUNNER_TEMP } = process.env;
+          const predicate = JSON.parse(PREDICATE);
+          predicate.buildDefinition.resolvedDependencies.push({
+            uri: `git+https://github.com/${GITHUB_REPOSITORY}@refs/tags/${RELEASE_TAG}`,
+            digest: { gitCommit: SOURCE_SHA }
+          });
+          fs.writeFileSync(`${RUNNER_TEMP}/release-provenance.json`, JSON.stringify(predicate));
+          JS
+
+      - name: Attest the release tarball
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: out/mail-use-${{ inputs.target }}.tar.gz
+          predicate-type: ${{ steps.provenance.outputs.predicate-type }}
+          predicate-path: ${{ runner.temp }}/release-provenance.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.upload_candidate
+        with:
+          name: mail-use-${{ inputs.target }}
+          path: out/*
+          if-no-files-found: error
