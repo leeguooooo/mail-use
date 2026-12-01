@@ -5,6 +5,107 @@ function _stripUrls(text) {
   return String(text || "").replace(/https?:\/\/\S+/gi, "[link]");
 }
 
+const _VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+
+// Decode the character references a style value may use to spell a keyword.
+// Out-of-range numbers become U+FFFD: fromCodePoint would throw on them.
+function _decodeAttr(v) {
+  const char = (n) => (n > 0x10ffff ? "\ufffd" : String.fromCodePoint(n || 32));
+  return v
+    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => char(parseInt(h, 16)))
+    .replace(/&#(\d+);?/g, (_, n) => char(Number(n)))
+    .replace(/&colon;/gi, ":")
+    .replace(/&semi;/gi, ";")
+    .replace(/&amp;/gi, "&");
+}
+
+const _CSS_WIDE_KEYWORDS = new Set(["inherit", "initial", "unset", "revert", "revert-layer"]);
+const _DISPLAY_KEYWORDS = new Set([
+  "none", "contents", "block", "inline", "run-in", "flow", "flow-root", "table", "flex", "grid",
+  "ruby", "list-item", "inline-block", "inline-table", "inline-flex", "inline-grid",
+  "table-row-group", "table-header-group", "table-footer-group", "table-row", "table-cell",
+  "table-column-group", "table-column", "table-caption", "ruby-base", "ruby-text",
+  "ruby-base-container", "ruby-text-container", "-webkit-box", "-webkit-inline-box",
+]);
+const _VISIBILITY_KEYWORDS = new Set(["hidden", "visible", "collapse"]);
+
+function _hiddenInlineStyle(style) {
+  // A quoted value can contain literal semicolons and property names.
+  const declarations = style.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\//g,
+    (part) => part.startsWith("/*") ? " " : '""');
+  const effective = new Map();
+  for (const declaration of declarations.split(";")) {
+    const match = /^\s*(display|visibility)\s*:\s*([\w-]+(?:\s+[\w-]+)*)\s*(!\s*important)?\s*$/i.exec(declaration);
+    if (!match) continue;
+    const property = match[1].toLowerCase();
+    const value = match[2].toLowerCase();
+    const keywords = property === "display" ? _DISPLAY_KEYWORDS : _VISIBILITY_KEYWORDS;
+    const displayPair = property === "display" && /^(block|inline|run-in)\s+(flow|flow-root|flex|grid|table|ruby)$/.test(value);
+    if (!(_CSS_WIDE_KEYWORDS.has(value) || keywords.has(value) || displayPair)) continue;
+    const important = Boolean(match[3]);
+    if (!important && effective.get(property)?.important) continue;
+    effective.set(property, { value, important });
+  }
+  return effective.get("display")?.value === "none" || effective.get("visibility")?.value === "hidden";
+}
+
+// True when an opening tag hides its element inline: style display:none or
+// visibility:hidden, or the bare `hidden` attribute. Attributes are read one at
+// a time, so text inside another attribute's value is not mistaken for one.
+function _isHiddenTag(tag) {
+  const attrRe = /([^\s"'=/>]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/g;
+  const body = tag.replace(/^<\/?[^\s/>]+/, "");
+  let a;
+  while ((a = attrRe.exec(body))) {
+    const name = a[1].toLowerCase();
+    if (name === "hidden") return true;
+    if (name === "style" && a[2]) {
+      const value = _decodeAttr(a[2].replace(/^["']|["']$/g, ""));
+      if (_hiddenInlineStyle(value)) return true;
+    }
+  }
+  return false;
+}
+
+// Drop elements a mail client would not show (see _isHiddenTag), with their
+// contents. Mail that hides text from the reader is aimed at whatever reads the
+// source instead, so the derived body should match what the user would see.
+// An unclosed hidden element hides the rest of the document. It fails closed,
+// on purpose, since the derived body is what the agent acts on.
+function _dropHiddenElements(html) {
+  const tagRe = /<(\/?)([a-zA-Z][\w:-]*)\b[^>]*>/g;
+  let out = "";
+  let last = 0;
+  let hidden = null; // { name, depth } of the open hidden element
+  let m;
+  while ((m = tagRe.exec(html))) {
+    const closing = m[1] === "/";
+    const name = m[2].toLowerCase();
+    if (hidden && !closing && (name === "textarea" || name === "title")) {
+      // Search in place: a lowercased copy costs O(n) each time and can differ in length.
+      const endRe = new RegExp(`</${name}`, "gi");
+      endRe.lastIndex = tagRe.lastIndex;
+      const end = endRe.exec(html);
+      tagRe.lastIndex = end ? end.index : html.length;
+      continue;
+    }
+    const opensBlock = !closing && !_VOID_TAGS.has(name);
+    if (!hidden) {
+      if (closing || !_isHiddenTag(m[0])) continue;
+      out += html.slice(last, m.index) + " ";
+      last = tagRe.lastIndex;
+      if (opensBlock) hidden = { name, depth: 1 };
+    } else if (name === hidden.name) {
+      if (opensBlock) hidden.depth += 1;
+      else if (closing && --hidden.depth === 0) {
+        hidden = null;
+        last = tagRe.lastIndex;
+      }
+    }
+  }
+  return hidden ? out : out + html.slice(last);
+}
+
 // Dependency-free HTML -> plain text. Good enough to give an agent a readable
 // body for HTML-only mail (transactional senders, Moomoo, etc.) without shelling
 // out to a parser. Not a sanitizer; output is plain text only.
@@ -12,6 +113,7 @@ function _htmlToText(html) {
   let s = String(html || "");
   s = s.replace(/<!--[\s\S]*?-->/g, " ");
   s = s.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
+  s = _dropHiddenElements(s);
   s = s.replace(/<\/(p|div|li|tr|h[1-6]|blockquote|section|article|header|footer|table|ul|ol)>/gi, "\n");
   s = s.replace(/<br\s*\/?>/gi, "\n");
   s = s.replace(/<[^>]+>/g, " ");
