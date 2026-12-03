@@ -1,3 +1,4 @@
+# Forks (repository owner other than leeguooooo) always run on GitHub-hosted runners: the build Mac is not theirs.
 name: semantic-release
 
 on:
@@ -13,7 +14,7 @@ permissions:
 # to go back to GitHub-hosted runners.
 jobs:
   release:
-    runs-on: ${{ vars.USE_HOSTED_RUNNERS == 'true' && 'ubuntu-22.04' || fromJSON('["self-hosted","build"]') }}
+    runs-on: ${{ (vars.USE_HOSTED_RUNNERS == 'true' || github.repository_owner != 'leeguooooo') && 'ubuntu-22.04' || fromJSON('["self-hosted","build"]') }}
     outputs:
       new_release_published: ${{ steps.release.outputs.new_release_published }}
       new_release_version:   ${{ steps.release.outputs.new_release_version }}
