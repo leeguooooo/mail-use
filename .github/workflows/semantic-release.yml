@@ -9,9 +9,11 @@ permissions:
   contents: write
   actions: write   # needed for the explicit publish-npm dispatch fallback below
 
+# Runners: the self-hosted `build` Mac by default; set the repository variable USE_HOSTED_RUNNERS=true
+# to go back to GitHub-hosted runners.
 jobs:
   release:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.USE_HOSTED_RUNNERS == 'true' && 'ubuntu-22.04' || fromJSON('["self-hosted","build"]') }}
     outputs:
       new_release_published: ${{ steps.release.outputs.new_release_published }}
       new_release_version:   ${{ steps.release.outputs.new_release_version }}

@@ -14,12 +14,17 @@ env:
 permissions:
   contents: read
 
+# Runners: the self-hosted `build` Mac by default; set the repository variable USE_HOSTED_RUNNERS=true
+# to go back to GitHub-hosted runners.
+# Self-hosted, only darwin-arm64 is built (no Linux or Intel-Mac binary in the release), and the
+# build -> release hand-off goes through a folder on the build Mac: GitHub artifact storage is not
+# available on this account.
 jobs:
   # Tests are platform-independent (mocked IMAP), so they run once here instead
   # of once per build target.
   test:
     name: Lint + test
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.USE_HOSTED_RUNNERS == 'true' && 'ubuntu-22.04' || fromJSON('["self-hosted","build"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -49,7 +54,7 @@ jobs:
   build:
     name: Build ${{ matrix.target }}
     needs: test
-    runs-on: ${{ matrix.runs_on }}
+    runs-on: ${{ matrix.runs_on == 'build' && fromJSON('["self-hosted","build"]') || matrix.runs_on }}
     permissions:
       contents: read
       id-token: write # build provenance (Sigstore OIDC)
@@ -57,15 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: darwin-arm64
-            runs_on: macos-14
-          - target: darwin-x64
-            runs_on: macos-15-intel
-          - target: linux-x64-gnu
-            runs_on: ubuntu-22.04
-          - target: linux-arm64-gnu
-            runs_on: ubuntu-24.04-arm
+        include: ${{ fromJSON(vars.USE_HOSTED_RUNNERS == 'true' && '[{"target":"darwin-arm64","runs_on":"macos-14"},{"target":"darwin-x64","runs_on":"macos-15-intel"},{"target":"linux-x64-gnu","runs_on":"ubuntu-22.04"},{"target":"linux-arm64-gnu","runs_on":"ubuntu-24.04-arm"}]' || '[{"target":"darwin-arm64","runs_on":"build"}]') }}
 
     steps:
       - name: Checkout
@@ -126,7 +123,15 @@ jobs:
         with:
           subject-path: out/mail-use-${{ matrix.target }}.tar.gz
 
+      - name: Hand off locally (self-hosted)
+        if: ${{ vars.USE_HOSTED_RUNNERS != 'true' }}
+        shell: bash
+        run: |
+          d="$HOME/.ci-artifacts/mail-use/$GITHUB_RUN_ID/mail-use-${{ matrix.target }}"
+          mkdir -p "$d" && cp out/* "$d/"
+
       - name: Upload artifacts
+        if: ${{ vars.USE_HOSTED_RUNNERS == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: mail-use-${{ matrix.target }}
@@ -135,11 +140,19 @@ jobs:
   release:
     name: Create GitHub Release
     needs: build
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.USE_HOSTED_RUNNERS == 'true' && 'ubuntu-22.04' || fromJSON('["self-hosted","build"]') }}
     permissions:
       contents: write
     steps:
+      - name: Take the local hand-off (self-hosted)
+        if: ${{ vars.USE_HOSTED_RUNNERS != 'true' }}
+        run: |
+          d="$HOME/.ci-artifacts/mail-use/$GITHUB_RUN_ID"
+          rm -rf out && mkdir -p out && cp -R "$d"/. out/
+          rm -rf "$d"
+
       - name: Download artifacts
+        if: ${{ vars.USE_HOSTED_RUNNERS == 'true' }}
         uses: actions/download-artifact@v4
         with:
           path: out
