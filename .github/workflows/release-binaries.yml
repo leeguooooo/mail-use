@@ -17,9 +17,7 @@ permissions:
 
 # Runners: the self-hosted `build` Mac by default; set the repository variable USE_HOSTED_RUNNERS=true
 # to go back to GitHub-hosted runners.
-# Self-hosted, only darwin-arm64 is built (no Linux or Intel-Mac binary in the release), and the
-# build -> release hand-off goes through a folder on the build Mac: GitHub artifact storage is not
-# available on this account.
+# The private Mac packages all four targets and hands off via its local disk.
 jobs:
   # Tests are platform-independent (mocked IMAP), so they run once here instead
   # of once per build target.
@@ -109,7 +107,12 @@ jobs:
           ./dist/mail-use --version
           ls -l dist/mail-use
 
+      - name: Package all targets on private Mac
+        if: matrix.runs_on == 'build'
+        run: bash scripts/package-private.sh
+
       - name: Package artifact
+        if: matrix.runs_on != 'build'
         shell: bash
         run: |
           set -euo pipefail
@@ -122,7 +125,7 @@ jobs:
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: out/mail-use-${{ matrix.target }}.tar.gz
+          subject-path: out/mail-use-*.tar.gz
 
       - name: Hand off locally (self-hosted)
         if: ${{ (vars.USE_HOSTED_RUNNERS != 'true' && github.repository_owner == 'leeguooooo') }}
@@ -150,7 +153,7 @@ jobs:
         run: |
           d="$HOME/.ci-artifacts/mail-use/$GITHUB_RUN_ID"
           rm -rf out && mkdir -p out && cp -R "$d"/. out/
-          rm -rf "$d"
+          # Retain the hand-off for failed release retries.
 
       - name: Download artifacts
         if: ${{ (vars.USE_HOSTED_RUNNERS == 'true' || github.repository_owner != 'leeguooooo') }}
@@ -167,3 +170,4 @@ jobs:
           files: |
             out/**/mail-use-*.tar.gz
             out/**/mail-use-*.tar.gz.sha256
+            out/**/SHA256SUMS

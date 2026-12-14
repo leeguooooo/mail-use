@@ -45,7 +45,7 @@ function bundle(entry, root, outFile, nodeMajor) {
   if (!fs.existsSync(outFile)) throw new Error(`esbuild did not produce ${outFile}`);
 }
 
-async function buildSea({ bundleFile, outBin, workDir }) {
+async function buildSea({ bundleFile, outBin, workDir, target, runtime }) {
   const blob = path.join(workDir, "sea-prep.blob");
   const config = path.join(workDir, "sea-config.json");
   fs.writeFileSync(
@@ -56,8 +56,8 @@ async function buildSea({ bundleFile, outBin, workDir }) {
         output: blob,
         disableExperimentalSEAWarning: true,
         // 预编译的 V8 code cache：启动时省掉 13MB bundle 的解析/编译。
-        // cache 与 node 版本、平台绑定——每个平台各自构建，正好满足。
-        useCodeCache: true,
+        // V8 缓存绑定平台，跨平台打包时仅嵌入源码。
+        useCodeCache: !runtime,
       },
       null,
       2,
@@ -76,10 +76,10 @@ async function buildSea({ bundleFile, outBin, workDir }) {
   }
 
   fs.rmSync(outBin, { force: true });
-  fs.copyFileSync(process.execPath, outBin);
+  fs.copyFileSync(runtime || process.execPath, outBin);
   fs.chmodSync(outBin, 0o755);
 
-  const darwin = process.platform === "darwin";
+  const darwin = target.startsWith("darwin-");
   // macOS：官方 node 带签名，注入会让签名失效，先剥掉、注入后再 ad-hoc 签回去
   // （arm64 上没有有效签名的 Mach-O 会被内核直接 SIGKILL）。
   if (darwin) run("codesign", ["--remove-signature", outBin]);
@@ -98,7 +98,9 @@ async function main() {
   const skipInstall = argv.has("--skip-install");
   const skipTests = argv.has("--skip-tests");
 
-  const target = `${process.platform}-${process.arch}`;
+  const runtime = process.env.MAIL_USE_SEA_RUNTIME;
+  const target = process.env.MAIL_USE_SEA_TARGET || `${process.platform}-${process.arch}`;
+  if (!!runtime !== !!process.env.MAIL_USE_SEA_TARGET) throw new Error("Specify both SEA runtime and target");
   if (!SUPPORTED.has(target)) {
     console.error(`Unsupported platform for binary build: ${target}`);
     process.exit(1);
@@ -121,11 +123,12 @@ async function main() {
   if (!skipTests) run("pnpm", ["-C", root, "test"]);
 
   bundle(entry, root, bundleFile, nodeMajor);
-  await buildSea({ bundleFile, outBin, workDir: outDir });
+  await buildSea({ bundleFile, outBin, workDir: outDir, target, runtime });
   if (!fs.existsSync(outBin)) throw new Error(`SEA build did not produce ${outBin}`);
 
   // 真的把二进制跑起来，走一遍 MCP initialize + tools/list 再放行。
   // #22 那种 CI 全绿、发出去才发现起不来的事故，只有端到端启动一次才拦得住。
+  if (runtime) return; // package-private.sh checks the target binary.
   const smoke = runMcpSmokeTest(outBin);
   console.log(`MCP smoke test passed: ${smoke.toolCount} tools`);
 
