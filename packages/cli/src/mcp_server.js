@@ -45,12 +45,14 @@ function buildServer() {
   // --- account ----------------------------------------------------------
 
   server.registerTool("account_list", {
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     title: "List configured email accounts",
     description: "Returns every account known to mail-use: id, email, provider (gmail/qq/163/outlook/...), IMAP/SMTP host. Use the returned `id` as account_id in other tools.",
     inputSchema: {},
   }, async () => _toolResult(await accounts.listAccounts()));
 
   server.registerTool("account_test_connection", {
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     title: "Test IMAP/SMTP connectivity",
     description: "Open IMAP and SMTP, return per-account success and message counts. Use to validate credentials.",
     inputSchema: {
@@ -61,6 +63,7 @@ function buildServer() {
   // --- email read -------------------------------------------------------
 
   server.registerTool("email_list", {
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     title: "List recent emails",
     description: "List emails from one or all accounts. Reads the local SQLite cache when warm (~165ms); pass live=true to hit IMAP. Pass with_preview to also fetch a body snippet of N chars per email in the same round-trip — saves an email_show call per result. Unread is reported as three distinct fields: unread_in_result (unread among returned rows — always trustworthy), folder_unread (server count for this folder), and account_unread_total (null unless include_account_unread=true). unread_as_of marks snapshot freshness. The cache holds only the newest messages per folder: a cached page that reaches past it (thin with an earlier date_from/offset, or full with rows older than the covered date) falls back to live IMAP automatically, and cached results carry cache_complete / cache_covers_from.",
     inputSchema: {
@@ -89,6 +92,7 @@ function buildServer() {
   })));
 
   server.registerTool("email_search", {
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     title: "Search emails by from/subject/text/date",
     description: "Cross-account, cross-folder search. Pass at least one of query/from/subject/date_from/date_to/unread_only. For Gmail accounts the search uses X-GM-RAW (same engine as the web UI), and folder=all searches All Mail so archived mail is found (each hit is reported at INBOX / its label / Sent, or at All Mail when archived). For QQ/163/126/sina/outlook (broken IMAP SEARCH), automatically falls back to client-side envelope filtering. Bounded by timeout_ms (default 60s) — past it returns partial results with timed_out=true; narrow with account_id/folder for speed.",
     inputSchema: {
@@ -121,6 +125,7 @@ function buildServer() {
   })));
 
   server.registerTool("email_show", {
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     title: "Read one or more emails",
     description: "Fetch the body of one or more emails over a single IMAP connection. Each id can be a bare UID + account_id, or a global gid 'account_id:folder:uid' (legacy 'account_id:uid' still works). With a 3-part gid (as returned by email_list/email_search) the folder is auto-resolved, so you don't need to pass folder. Gids from different accounts may be mixed in one call: they are fetched per account and merged in the requested order (the response then has account_ids[] instead of account_id, and each email carries account_id); don't pass account_id with gids — a conflicting one fails with account_mismatch. AI-friendly defaults: HTML excluded, body capped at 2000 chars, URLs stripped, and HTML-only mail is auto-converted to a text body (body_source='html_derived'). Pass full=true to opt back to raw HTML + uncapped body + URLs.",
     inputSchema: {
@@ -156,6 +161,7 @@ function buildServer() {
   });
 
   server.registerTool("email_folders", {
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
     title: "List folders for an account",
     description: "Returns IMAP folder paths, delimiters, flags. Use the `path` value as `folder` in email_list / email_search.",
     inputSchema: { account_id: z.string().min(1) },
@@ -164,6 +170,7 @@ function buildServer() {
   // --- email mutate (dry-run by default) --------------------------------
 
   server.registerTool("email_mark", {
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     title: "Mark emails as read or unread",
     description: "DESTRUCTIVE. Defaults to dry-run; pass confirm=true to actually flip flags.",
     inputSchema: {
@@ -186,6 +193,7 @@ function buildServer() {
   });
 
   server.registerTool("email_delete", {
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     title: "Delete emails",
     description: "DESTRUCTIVE. Defaults to dry-run; pass confirm=true to delete. By default moves to Trash; permanent=true expunges.",
     inputSchema: {
@@ -210,6 +218,7 @@ function buildServer() {
   });
 
   server.registerTool("email_flag", {
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     title: "Flag or unflag an email",
     description: "DESTRUCTIVE. Defaults to dry-run; pass confirm=true to apply.",
     inputSchema: {
@@ -237,6 +246,7 @@ function buildServer() {
   });
 
   server.registerTool("email_move", {
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     title: "Move emails to another folder",
     description: "DESTRUCTIVE. Defaults to dry-run; pass confirm=true to apply.",
     inputSchema: {
@@ -260,6 +270,7 @@ function buildServer() {
   });
 
   server.registerTool("email_send", {
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     title: "Send an email",
     description: "DESTRUCTIVE / IRREVERSIBLE. Defaults to dry-run preview; pass confirm=true to actually send.",
     inputSchema: {
@@ -303,12 +314,14 @@ function buildServer() {
   // --- sync / daemon visibility ----------------------------------------
 
   server.registerTool("sync_status", {
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     title: "Local cache sync status",
     description: "Returns per-account sync state, last sync time, total cached emails.",
     inputSchema: {},
   }, async () => _toolResult(await sync.status()));
 
   server.registerTool("sync_force", {
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     title: "Force a sync now",
     description: "Refresh the local SQLite cache from IMAP. Synchronous; can take 5-30s for first sync. Subsequent runs are incremental.",
     inputSchema: {
@@ -324,6 +337,7 @@ function buildServer() {
 
   if (typeof inbox.run === "function") {
     server.registerTool("inbox_organize", {
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
       title: "Collect inbox emails for AI review",
       description: "Read-only email metadata and body previews. The calling AI decides relevance and actions, reads full messages with email_show, then executes explicit gids using email_move, email_mark, email_flag or email_delete. No automatic classification.",
       inputSchema: {
@@ -346,6 +360,7 @@ function buildServer() {
 
   if (typeof cleanup.plan === "function") {
     server.registerTool("cleanup", {
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
       title: "Collect emails for AI cleanup decisions",
       description: "Read-only email collection for the calling AI to review. Returns emails with gids and body previews, scan limits and pagination. No keyword categorization or automatic deletion. Read full messages with email_show and execute selected gids with email_move/mark/flag/delete. Legacy confirm or category deletion requests fail with explicit_selection_required.",
       inputSchema: {
@@ -375,6 +390,7 @@ function buildServer() {
 
   if (typeof digest.run === "function") {
     server.registerTool("digest_run", {
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
       title: "Generate a daily digest",
       description: "DESTRUCTIVE if confirm=true (sends notifications to Lark/Telegram). Defaults to dry-run preview.",
       inputSchema: {

@@ -42,6 +42,17 @@ describe("MCP gid resolution matches the CLI", () => {
     if (client) await client.close();
   });
 
+  it("distinguishes read tools from mail mutations", async () => {
+    const { tools } = await client.listTools();
+    const hints = new Map(tools.map((tool) => [tool.name, tool.annotations]));
+    for (const name of ["account_list", "email_list", "email_search", "email_show", "email_folders", "sync_status"]) {
+      expect(hints.get(name)).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+    }
+    for (const name of ["email_send", "email_delete", "email_move", "email_flag", "email_mark"]) {
+      expect(hints.get(name)).toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: true });
+    }
+  });
+
   async function tool(name, args) {
     const r = await client.callTool({ name, arguments: args });
     return { isError: r.isError, payload: JSON.parse(r.content[0].text) };

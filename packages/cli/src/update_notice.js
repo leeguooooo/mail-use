@@ -20,7 +20,7 @@ const { NAME, compareVersions, bareVersion, latestRelease } = require("./upgrade
 
 const TTL_SECONDS = 24 * 60 * 60;
 const TIMEOUT_MS = 2000;
-const OPT_OUT_VARS = ["CI", "MAIL_USE_NO_UPDATE_CHECK", "USE_NO_UPDATE_CHECK"];
+const OPT_OUT_VARS = ["CI", "MAIL_USE_NO_UPDATE_CHECK", "USE_NO_UPDATE_CHECK", "USE_NO_AUTOUPDATE"];
 
 function _isSet(v) {
   return v != null && String(v).trim() !== "";

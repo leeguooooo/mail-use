@@ -209,7 +209,7 @@ describe("daily notice: what it prints", () => {
 });
 
 describe("daily notice: opt-outs", () => {
-  for (const k of ["CI", "MAIL_USE_NO_UPDATE_CHECK", "USE_NO_UPDATE_CHECK"]) {
+  for (const k of ["CI", "MAIL_USE_NO_UPDATE_CHECK", "USE_NO_UPDATE_CHECK", "USE_NO_AUTOUPDATE"]) {
     it(`${k} set: no check, no cache, no notice`, async () => {
       const fetchLatest = fakeFetch("v9.0.0");
       const { r, err } = await run({ fetchLatest, env: env({ [k]: "1" }) });
@@ -247,7 +247,7 @@ describe("daily notice through the real CLI: stderr only", () => {
   // back in and CI returns.
   function cliEnv(extra = {}) {
     const e = { ...process.env };
-    for (const k of ["CI", "MAIL_USE_NO_UPDATE_CHECK", "USE_NO_UPDATE_CHECK", "MAILBOX_INTERNAL_TEST_MODE", "MAILBOX_UPDATE_CHECK_HOURS"]) delete e[k];
+    for (const k of ["CI", "MAIL_USE_NO_UPDATE_CHECK", "USE_NO_UPDATE_CHECK", "USE_NO_AUTOUPDATE", "MAILBOX_INTERNAL_TEST_MODE", "MAILBOX_UPDATE_CHECK_HOURS"]) delete e[k];
     return {
       ...e,
       HOME: home,
