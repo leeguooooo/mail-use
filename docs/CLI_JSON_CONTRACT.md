@@ -415,9 +415,14 @@ Confirmed send/reply/forward:
   "message": "Email sent successfully to 2 recipient(s)",
   "recipients": ["a@example.com", "b@example.com"],
   "from": "user@example.com",
-  "attachment_count": 1
+  "attachment_count": 1,
+  "message_id": "<...@example.com>"
 }
 ```
+`message_id` is the Message-ID the mail was sent with, which answers carry in
+`In-Reply-To` / `References`. It is absent when the transport reports none, and a
+server may replace it in the delivered copy.
+
 On error: `{"success": false, "error": "...", "from": "user@example.com"}`.
 
 ### email folders
