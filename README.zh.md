@@ -1,13 +1,20 @@
-# mail-use
+<h1 align="center">mail-use</h1>
 
-给 AI agent 用的邮箱命令行。一个命令管 Gmail、QQ、163、Outlook 和任意 IMAP/SMTP 账号，
-输出全是 JSON；会改动邮箱的命令默认只出预览，不加 `--confirm` 什么都不动。
+<p align="center"><strong>在终端里查邮件，先预览要改动的内容。</strong></p>
 
-```bash
-mail-use code --json          # 最新的验证码，一趟实时拉取
+<p align="center">
+  <a href="README.md">English</a> · <a href="#支持的邮箱">支持的邮箱</a> · <a href="#安装">安装</a> · <a href="#配置邮箱">配置</a> · <a href="#常用命令">常用命令</a>
+</p>
+
+支持 Gmail、QQ、163、Outlook 和其他 IMAP/SMTP 邮箱。配置好账号后，先列出账号，再查看最近的邮件。以下命令不会发送或删除邮件。
+
+```sh
+mail-use account list --json
 mail-use email recent --format compact --json
-mail-use email delete --from newsletter@shop.com --confirm --json
 ```
+
+发送、移动、标记和删除操作默认只预览。核对目标和内容后，再加 `--confirm` 执行。
+
 
 属于 [`*-use` 家族](#-use-家族)，这些工具各自把 agent 的手伸到一个真实的东西上。
 

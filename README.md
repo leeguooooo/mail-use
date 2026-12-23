@@ -1,14 +1,20 @@
-# mail-use
+<h1 align="center">mail-use</h1>
 
-**Email, as something an AI agent can actually operate.** One CLI over Gmail, QQ,
-163, Outlook and any IMAP/SMTP box — every command speaks JSON, every destructive
-one is dry-run until you pass `--confirm`.
+<p align="center"><strong>Search mail across accounts and preview changes before applying them.</strong></p>
 
-```bash
-mail-use code --json          # the newest verification code, one live pass
+<p align="center">
+  <a href="README.zh.md">简体中文</a> · <a href="#supported-providers">Providers</a> · <a href="#install">Install</a> · <a href="#configure-accounts">Configure</a> · <a href="#common-commands">Commands</a>
+</p>
+
+Use Gmail, QQ, 163, Outlook or another IMAP/SMTP mailbox. After configuring an account, start with two read-only checks. Both return JSON.
+
+```sh
+mail-use account list --json
 mail-use email recent --format compact --json
-mail-use email delete --from newsletter@shop.com --confirm --json
 ```
+
+Send, move, mark and delete operations preview the change by default. Review the target and content before adding `--confirm`.
+
 
 Part of the [`*-use` family](#the--use-family) — small tools that each give an agent
 hands on one real thing.
