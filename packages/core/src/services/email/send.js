@@ -15,6 +15,10 @@ const {
 } = require("./addresses");
 const { showEmail } = require("./show");
 
+// The Message-ID the mail went out with: answers name it in In-Reply-To and
+// References. Left out when the transport reports none.
+const _sentId = (r) => (r && r.messageId ? { message_id: r.messageId } : {});
+
 async function sendEmail({ to, subject, body, cc, bcc, account_id = "", is_html = false, attachments = [] } = {}) {
   const tos = Array.isArray(to) ? to : [to];
   const recipients = tos.map((x) => String(x)).filter((x) => x.trim());
@@ -45,6 +49,7 @@ async function sendEmail({ to, subject, body, cc, bcc, account_id = "", is_html 
       recipients,
       from: acc.account.email,
       attachment_count: outgoingAttachments.length,
+      ..._sentId(r),
     };
   } catch (e) {
     return { success: false, error: e && e.message ? e.message : "send failed", from: acc.account.email };
@@ -105,7 +110,7 @@ async function replyEmail({ email_id, body, reply_all = false, folder = "INBOX",
   }
 
   try {
-    await sendMail({
+    const r = await sendMail({
       account: acc.account,
       to: toList.join(", "),
       cc: ccList.length ? ccList.join(", ") : undefined,
@@ -122,6 +127,7 @@ async function replyEmail({ email_id, body, reply_all = false, folder = "INBOX",
       cc: ccList,
       from: acc.account.email,
       attachment_count: outgoingAttachments.length,
+      ..._sentId(r),
     };
   } catch (e) {
     return { success: false, error: e && e.message ? e.message : "reply failed", from: acc.account.email };
@@ -189,7 +195,7 @@ async function forwardEmail({ email_id, to, body = "", folder = "INBOX", no_atta
   }
 
   try {
-    await sendMail({
+    const r = await sendMail({
       account: acc.account,
       to: recipients.join(", "),
       subject,
@@ -202,6 +208,7 @@ async function forwardEmail({ email_id, to, body = "", folder = "INBOX", no_atta
       recipients,
       from: acc.account.email,
       attachment_count: attachments.length,
+      ..._sentId(r),
     };
   } catch (e) {
     return { success: false, error: e && e.message ? e.message : "forward failed", from: acc.account.email };
