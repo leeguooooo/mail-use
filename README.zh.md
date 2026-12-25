@@ -86,7 +86,7 @@ mail-use upgrade --tag v3.1.0   # 装指定版本（回滚也走这个）
 其他命令每天最多查一次新版本（缓存在 `${XDG_CACHE_HOME:-~/.cache}/mail-use/update-check.json`，
 超时 2 秒，失败不出声），有新版时往 **stderr** 打一行，stdout 的 JSON 不受影响：
 `mail-use 3.3.2 is available (you have 3.3.1). Upgrade: mail-use upgrade`。设置 `CI`、
-`MAIL_USE_NO_UPDATE_CHECK` 或 `USE_NO_UPDATE_CHECK` 任意一个即可关闭。
+`MAIL_USE_NO_UPDATE_CHECK` 或 `USE_NO_UPDATE_CHECK` / `USE_NO_AUTOUPDATE` 任意一个即可关闭。
 
 daemon 在跑的时候会替你留意新版本：每天一次对 GitHub releases API 的匿名 GET
 （`MAILBOX_UPDATE_CHECK_HOURS`，设 `0` 关闭），结果出现在
@@ -244,7 +244,7 @@ session 变多不会让 IMAP 连接变多。macOS 上连着 3 个账号时的实
 | `MAILBOX_POOL_KEEP_WARM` | `1` | 回收时每账号保留几条热连接 |
 | `MAILBOX_NO_DAEMON` | 未设置 | 设为 `1` 让 CLI 完全跳过 daemon |
 | `MAILBOX_UPDATE_CHECK_HOURS` | `24` | daemon 的被动版本检查（`0` 同时关闭 CLI 每天的新版提示） |
-| `MAIL_USE_NO_UPDATE_CHECK` / `USE_NO_UPDATE_CHECK` | 未设置 | 设任意值关闭 CLI 每天的新版提示 |
+| `MAIL_USE_NO_UPDATE_CHECK` / `USE_NO_UPDATE_CHECK` / `USE_NO_AUTOUPDATE` | 未设置 | 设任意值关闭 CLI 每天的新版提示 |
 
 ## AI 集成说明
 

@@ -37,6 +37,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Release asset names
+        run: sh scripts/test-release-assets.sh
+
       - name: Lint
         run: pnpm lint
 

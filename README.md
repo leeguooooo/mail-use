@@ -102,7 +102,7 @@ Any other command checks for a new release at most once a day (cached in
 `${XDG_CACHE_HOME:-~/.cache}/mail-use/update-check.json`, 2 s timeout, failures silent) and,
 when one exists, prints a single line to **stderr** — stdout stays clean JSON:
 `mail-use 3.3.2 is available (you have 3.3.1). Upgrade: mail-use upgrade`. Set `CI`,
-`MAIL_USE_NO_UPDATE_CHECK` or `USE_NO_UPDATE_CHECK` to turn it off.
+`MAIL_USE_NO_UPDATE_CHECK` or `USE_NO_UPDATE_CHECK` / `USE_NO_AUTOUPDATE` to turn it off.
 
 When the daemon is running it notices new releases for you: one unauthenticated GET to
 the GitHub releases API per day (`MAILBOX_UPDATE_CHECK_HOURS`, `0` disables), surfaced as
@@ -269,7 +269,7 @@ Knobs, if the defaults do not suit you:
 | `MAILBOX_POOL_KEEP_WARM` | `1` | Connections per account kept warm through reaping |
 | `MAILBOX_NO_DAEMON` | unset | `1` makes the CLI skip the daemon entirely |
 | `MAILBOX_UPDATE_CHECK_HOURS` | `24` | Daemon's passive update check (`0` disables it and the CLI's daily notice) |
-| `MAIL_USE_NO_UPDATE_CHECK` / `USE_NO_UPDATE_CHECK` | unset | Any value turns off the CLI's daily "new version" notice |
+| `MAIL_USE_NO_UPDATE_CHECK` / `USE_NO_UPDATE_CHECK` / `USE_NO_AUTOUPDATE` | unset | Any value turns off the CLI's daily "new version" notice |
 
 ## AI usage guide
 

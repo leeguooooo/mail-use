@@ -148,6 +148,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Take the local hand-off (self-hosted)
         if: ${{ (vars.USE_HOSTED_RUNNERS != 'true' && github.repository_owner == 'leeguooooo') }}
         run: |
@@ -161,13 +164,15 @@ jobs:
         with:
           path: out
 
-      - name: List artifacts
-        run: ls -R out
+      - name: Collect artifacts, add the shared names and SHA256SUMS
+        run: |
+          set -euo pipefail
+          rm -rf dist && mkdir dist && cp out/*/*.tar.gz dist/
+          sh scripts/release-assets.sh dist
+          ls -l dist
 
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            out/**/mail-use-*.tar.gz
-            out/**/mail-use-*.tar.gz.sha256
-            out/**/SHA256SUMS
+            dist/*
