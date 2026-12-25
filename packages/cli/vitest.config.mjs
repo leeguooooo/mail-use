@@ -14,6 +14,10 @@ export default defineConfig({
   test: {
     pool: "forks",
     maxWorkers: 4,
+    // Spawning the CLI takes seconds when the shared build Mac is busy; the 5 s
+    // default (10 s for hooks) then fails tests that are only waiting their turn.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     // These tests spawn the real CLI as a child process. If one wedges, fail
     // the run instead of letting the worker sit on an open handle forever —
     // a hung worker is exactly what becomes an orphan when the parent goes.
