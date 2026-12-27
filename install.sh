@@ -79,25 +79,31 @@ skip_verify() {
 
 expected=""
 if curl -fsSL --retry 2 -o "$tmp/$asset.sha256" "${url}.sha256"; then
-  expected="$(awk 'NR == 1 {print $1}' "$tmp/$asset.sha256")"
-  [ "${#expected}" -eq 64 ] || err "invalid checksum file"
-  case "$expected" in *[!0-9a-fA-F]*) err "invalid checksum file" ;; esac
+  expected=$(awk '
+    NR != 1 || length($1) != 64 || $1 ~ /[^0-9a-fA-F]/ { exit 1 }
+    { print tolower($1) }
+    END { if (NR != 1) exit 1 }
+  ' "$tmp/$asset.sha256") || err "invalid checksum file"
 else
   skip_verify "checksum download failed (${url}.sha256)"
 fi
 
 if [ -n "$expected" ]; then
-  actual=""
+  result=""
+  verifier=1
   if command -v sha256sum >/dev/null 2>&1; then
-    actual="$(sha256sum "$tmp/$asset" | awk '{print $1}')"
+    result=$(sha256sum "$tmp/$asset") || err "SHA-256 verification failed"
   elif command -v shasum >/dev/null 2>&1; then
-    actual="$(shasum -a 256 "$tmp/$asset" | awk '{print $1}')"
+    result=$(shasum -a 256 "$tmp/$asset") || err "SHA-256 verification failed"
   elif command -v openssl >/dev/null 2>&1; then
-    actual="$(openssl dgst -sha256 -r "$tmp/$asset" | awk '{print $1}')"
+    result=$(openssl dgst -sha256 -r "$tmp/$asset") || err "SHA-256 verification failed"
   else
+    verifier=0
     skip_verify "no sha256sum, shasum or openssl to verify the download"
   fi
-  if [ -n "$actual" ]; then
+  if [ "$verifier" = 1 ]; then
+    actual=${result%% *}
+    [ -n "$actual" ] || err "empty SHA-256 output"
     [ "$(printf '%s' "$expected" | tr 'A-F' 'a-f')" = "$(printf '%s' "$actual" | tr 'A-F' 'a-f')" ] \
       || err "checksum mismatch (expected $expected, got $actual)"
     printf 'mail-use-install: checksum ok\n'

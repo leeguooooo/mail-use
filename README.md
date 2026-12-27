@@ -66,7 +66,7 @@ Downloads the prebuilt binary for your platform (macOS arm64/x64, Linux x64/arm6
 [latest GitHub Release](https://github.com/leeguooooo/mail-use/releases/latest), verifies its
 checksum, and installs to `~/.local/bin`. Pin a version with `MAIL_USE_VERSION=v2.11.2`, or
 change the dir with `MAIL_USE_INSTALL_DIR=...`. A missing `.sha256` aborts the install
-(`MAIL_USE_INSECURE=1` overrides; a mismatch is always fatal). Each tarball also carries
+unless you explicitly set `MAIL_USE_INSECURE=1`. Even with this setting, a mismatched or duplicate checksum, a failed verifier or an empty digest stops installation. Each tarball also carries
 signed build provenance: `gh attestation verify mail-use-<target>.tar.gz --repo leeguooooo/mail-use`.
 
 The installer also drops a `mailbox` symlink next to it, so scripts written against the old

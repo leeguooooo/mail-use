@@ -37,6 +37,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Installer checksum failures
+        run: sh scripts/test-install-checksum.sh
+
       - name: Release asset names
         run: sh scripts/test-release-assets.sh
 
