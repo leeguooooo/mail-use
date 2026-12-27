@@ -36,19 +36,31 @@ SH
 printf '%s\n' '#!/bin/sh' 'echo tar > "$HOME/reached"' 'exit 1' > "$d/bin/tar"
 chmod +x "$d/verifier" "$d/bin/curl" "$d/bin/tar"
 export HASH=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-failed=0
+check() {
+  rm -f "$d/reached"
+  if MAIL_USE_INSECURE="$1" PATH="$d/bin" /bin/sh install.sh > "$d/log" 2>&1; then exit 1; fi
+  if [ "$2" = extract ]; then
+    test -f "$d/reached" || { cat "$d/log"; exit 1; }
+    if [ "$1" = 1 ]; then grep -q 'UNVERIFIED' "$d/log"; fi
+  elif [ -f "$d/reached" ]; then
+    echo "$tool accepted $SCENARIO with override=$1" >&2
+    exit 1
+  fi
+}
 for tool in sha256sum shasum openssl; do
   ln -s "$d/verifier" "$d/bin/$tool"
-  for SCENARIO in good failed empty duplicate missing invalid mismatch; do
-    rm -f "$d/reached"
-    if PATH="$d/bin" /bin/sh install.sh > "$d/log" 2>&1; then exit 1; fi
-    if [ "$SCENARIO" = good ]; then
-      test -f "$d/reached" || { cat "$d/log"; exit 1; }
-    elif [ -f "$d/reached" ]; then
-      echo "$tool accepted $SCENARIO" >&2
-      failed=1
-    fi
+  SCENARIO=good
+  check 0 extract
+  SCENARIO=missing
+  check 0 reject
+  check 1 extract
+  for SCENARIO in failed empty duplicate invalid mismatch; do
+    check 0 reject
+    check 1 reject
   done
   rm "$d/bin/$tool"
 done
-exit "$failed"
+tool=none
+SCENARIO=good
+check 0 reject
+check 1 extract
