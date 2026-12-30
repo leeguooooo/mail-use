@@ -180,6 +180,10 @@ mail-use email delete --subject "[ad]" --account-id my_account_id --confirm --js
 mail-use account test-connection --json
 ```
 
+### 信发出去了，等对方回
+
+mail-use 管发和查，对方回没回，它不会来告诉 agent。[式神](https://github.com/leeguooooo/shikigami/blob/main/README.zh-CN.md)在它上面补了这一步：用 `shikigami mail send -- … --confirm` 发信，或者用 `shikigami mail watch` 盯一封已有的邮件，回信一到就叫醒原来的 Claude Code 或 Codex 会话，带着上下文接着做。它每分钟看一次收件箱，不标记、不移动、不删除邮件。
+
 ## `*-use` 家族
 
 一组小而互相独立的 CLI，各自把 agent 的手伸到一个真实的东西上。装法都一样：

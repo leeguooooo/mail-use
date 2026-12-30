@@ -213,6 +213,10 @@ mail-use email delete --from "newsletter" --account-id my_account_id --json    #
 mail-use email delete --subject "[ad]" --account-id my_account_id --confirm --json
 ```
 
+### Sent it, and now you wait for the answer
+
+mail-use sends and searches, it does not tell an agent that somebody wrote back. [Shikigami](https://github.com/leeguooooo/shikigami) does, on top of mail-use: send with `shikigami mail send -- … --confirm`, or point `shikigami mail watch` at a mail that is already there, and the Claude Code or Codex session wakes with its context when the answer arrives. It looks at the inbox once a minute and never marks, moves or deletes a mail.
+
 ### Cache + sync
 
 - Cache DB default: `~/.local/share/mailbox/email_sync.db`
