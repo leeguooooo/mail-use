@@ -40,7 +40,7 @@ mail-use email recent --format compact --json
 
 ## 支持的邮箱
 
-163 / 126、QQ、Gmail、iCloud、Yahoo、Fastmail、新浪、139，腾讯、网易、阿里、飞书和 Google 的企业邮箱，
+163 / 126、QQ、Gmail、iCloud、Yahoo、Fastmail、139，腾讯、网易、阿里、飞书和 Google 的企业邮箱，
 以及其他能用密码登录的 IMAP+SMTP 服务器。不支持 Outlook / Hotmail / Microsoft 365，微软不再接受密码登录。
 
 搜索在各家的行为不一样，CLI 会照实说明：Gmail 走 `X-GM-RAW`，正文由服务端搜；

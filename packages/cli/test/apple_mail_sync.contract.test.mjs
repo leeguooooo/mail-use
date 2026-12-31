@@ -110,6 +110,7 @@ describe("mail-use account add", () => {
     const plan = async (email, found) => JSON.parse((await cli({ ...env, MAILBOX_TEST_DISCOVER: JSON.stringify(found ?? null) }, ["account", "plan", email])).stdout);
     expect(await plan("new@qq.com")).toMatchObject({ success: true, provider: "qq", kind: "code", like: "[a-z]{16}", source: "known", exists: false, imap: { host: "imap.qq.com", port: 993 } });
     expect(await plan("me@qq.com")).toMatchObject({ exists: true });
+    expect(await plan("new@sina.com")).toMatchObject({ success: true, unconfirmed: true });
     expect(await plan("bob@corp.example", { source: "mx", provider: "exmail" })).toMatchObject({ success: true, provider: "exmail", source: "mx", imap: { host: "imap.exmail.qq.com" } });
     const own = { source: "ispdb", password: true, imap: { host: "mail.corp.example", port: 993, secure: true }, smtp: { host: "smtp.corp.example", port: 587, secure: false } };
     expect(await plan("bob@corp.example", own)).toMatchObject({ success: true, provider: "custom", imap: { host: "mail.corp.example" }, smtp: { host: "smtp.corp.example", port: 587, secure: false } });

@@ -84,7 +84,8 @@ const GUIDES = {
   qiyealiyun: company("阿里企业邮", "https://qiye.aliyun.com"),
   feishu: company("飞书邮箱", "https://www.feishu.cn/mail"),
   lark: company("Lark Mail", "https://www.larksuite.com/mail"),
-  sina: { ...company("新浪邮箱", "https://mail.sina.com.cn"), kind: "code", needs: "授权码" },
+  // Its IMAP server closed the connection when this was written: not known to work.
+  sina: { ...company("新浪邮箱", "https://mail.sina.com.cn"), kind: "code", needs: "授权码", unconfirmed: true },
   aliyun: company("阿里邮箱", "https://mail.aliyun.com"),
   "139": { ...company("139 邮箱", "https://mail.10086.cn"), kind: "code", needs: "授权码" },
   yahoo: {
@@ -212,6 +213,7 @@ function guideFor(emailOrProvider, serverHost) {
     needs: g.needs,
     kind: g.kind,
     ...(g.like ? { like: g.like } : {}),
+    ...(g.unconfirmed ? { unconfirmed: true } : {}),
     url: g.url,
     steps: g.steps.slice(),
     supported: !g.unsupported,

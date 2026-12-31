@@ -178,8 +178,8 @@ async function _accountPlan(ctx, emailArg) {
   const email = String(emailArg || "").trim();
   if (!/^[^@\s]+@[^@\s]+$/.test(email)) return ctx.usage(`Invalid email address: ${email}`);
   const plan = await setup.planAddress(email);
-  const { label, kind, like, url } = plan.guide;
-  const out = { email, provider: plan.provider, label, kind, ...(like ? { like } : {}), url, source: plan.source, exists: accounts.getAccountByIdOrEmail(email).success };
+  const { label, kind, like, unconfirmed, url } = plan.guide;
+  const out = { email, provider: plan.provider, label, kind, ...(like ? { like } : {}), ...(unconfirmed ? { unconfirmed } : {}), url, source: plan.source, exists: accounts.getAccountByIdOrEmail(email).success };
   if (!plan.success) return ctx.respond({ success: false, error: plan.error, error_code: plan.error_code, ...(plan.reason ? { reason: plan.reason } : {}), ...out }, _printAddResult);
   const { imap, smtp } = providerDefaults.resolveAccountConnectionConfig(plan.input);
   return ctx.respond({ success: true, ...out, imap, smtp }, () => setup.printGuide(email, plan.guide));

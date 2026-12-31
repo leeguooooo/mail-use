@@ -51,6 +51,7 @@ Captured date: 2026-02-01
 - `kind`: `code` (made on the provider's page), `app_password` (the same, needs two-step verification),
   `password` (such a code where the page offers one, else the usual password), `web` (not supported).
 - `like`, where present, is a pattern for the whole code.
+- `unconfirmed`: true where the provider is known but nobody has seen it work yet (Sina).
 - `source`: `known`, `mx`, `ispdb`, `domain`, or empty when nothing was found.
 - Otherwise `success` is false with `error_code` `unsupported_provider`, or `reason` `unknown_servers`.
 

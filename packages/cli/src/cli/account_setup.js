@@ -95,6 +95,7 @@ async function planAddress(email, { overrides = {} } = {}) {
 function printGuide(email, guide) {
   prompt.say("");
   prompt.say(`${email} 是 ${guide.label}，需要一个「${guide.needs}」${guide.kind === "password" ? "" : "（不是平时登录用的密码）"}：`);
+  if (guide.unconfirmed) prompt.say("  这家还没确认能用，连不上不是你的问题。");
   if (guide.url) prompt.say(`  打开：${guide.url}`);
   guide.steps.forEach((s, i) => prompt.say(`  ${i + 1}. ${s}`));
   prompt.say("");

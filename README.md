@@ -46,7 +46,7 @@ hands on one real thing.
 
 ## Supported providers
 
-163 / 126 · QQ · Gmail · iCloud · Yahoo · Fastmail · Sina · 139 · company mail at Tencent, NetEase,
+163 / 126 · QQ · Gmail · iCloud · Yahoo · Fastmail · 139 · company mail at Tencent, NetEase,
 Alibaba, Feishu/Lark and Google · any other IMAP+SMTP server that takes a password.
 Not Outlook / Hotmail / Microsoft 365: Microsoft takes no password any more.
 
