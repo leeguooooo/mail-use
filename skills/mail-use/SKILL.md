@@ -62,11 +62,8 @@ To tell whether a command exists, probe `mail-use <cmd> --help --json` and check
 # 1. Install the CLI from GitHub Releases (no npm/Node needed; prebuilt binary):
 curl -fsSL https://raw.githubusercontent.com/leeguooooo/mail-use/main/install.sh | sh
 
-# 2. Configure accounts (edit credentials):
-mkdir -p ~/.config/mailbox
-curl -fsSL https://raw.githubusercontent.com/leeguooooo/mail-use/main/examples/accounts.example.json \
-   -o ~/.config/mailbox/auth.json
-$EDITOR ~/.config/mailbox/auth.json
+# 2. Add a mailbox. The user runs this in their own terminal: it asks for the code without showing it.
+mail-use account add me@example.com
 
 # 3. (Recommended) install the persistent daemon for ~5-30× faster calls:
 mail-use daemon install
@@ -86,7 +83,8 @@ Always probe with `mail-use --version` first when in doubt.
 - Apple Mail → mail-use: `mail-use apple-mail import --json` returns `pending` mailboxes with the
   provider's authorization-code URL and steps; relay them, then have the user run
   `mail-use apple-mail import` in their own terminal (hidden prompt). Never ask for the code in chat.
-- Neither side: `mail-use account add` (interactive, auto-detects QQ/163/126/Gmail/iCloud servers).
+- Neither side: `mail-use account add` (interactive, finds the servers by itself; `account plan <email> --json` says
+  what an address needs without changing anything). Not Outlook / Microsoft 365: they take no password.
 - Never paste a profile's or auth.json's contents into chat: they carry the passwords.
 
 ## How to drive this CLI from an agent loop

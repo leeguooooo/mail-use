@@ -27,6 +27,16 @@ const DOMAIN_PROVIDERS = {
   "icloud.com": "icloud",
   "me.com": "icloud",
   "mac.com": "icloud",
+  "sina.com": "sina",
+  "sina.cn": "sina",
+  "aliyun.com": "aliyun",
+  "139.com": "139",
+  "yahoo.com": "yahoo",
+  "ymail.com": "yahoo",
+  "rocketmail.com": "yahoo",
+  "yahoo.co.jp": "yahoojp",
+  "fastmail.com": "fastmail",
+  "fastmail.fm": "fastmail",
 };
 
 // Server host suffix -> provider, for addresses on a custom domain whose mail
@@ -34,6 +44,15 @@ const DOMAIN_PROVIDERS = {
 // Workspace shows imap.gmail.com in Apple Mail). Apple Mail also uses private
 // endpoints such as appleimap.163.com, which the suffix match covers too.
 const HOST_PROVIDERS = [
+  // Company mail has servers of its own, under the same domains.
+  [/(^|\.)exmail\.qq\.com$/i, "exmail"],
+  [/(^|\.)qiye\.163\.com$/i, "qiye163"],
+  [/(^|\.)qiye\.aliyun\.com$/i, "qiyealiyun"],
+  [/(^|\.)feishu\.cn$/i, "feishu"],
+  [/(^|\.)larksuite\.com$/i, "lark"],
+  [/(^|\.)mail\.yahoo\.co\.jp$/i, "yahoojp"],
+  [/(^|\.)mail\.yahoo\.com$/i, "yahoo"],
+  [/(^|\.)fastmail\.com$/i, "fastmail"],
   [/(^|\.)qq\.com$/i, "qq"],
   [/(^|\.)163\.com$/i, "163"],
   [/(^|\.)126\.com$/i, "126"],
@@ -42,8 +61,51 @@ const HOST_PROVIDERS = [
   [/(^|\.)(office365|outlook)\.com$/i, "outlook"],
 ];
 
+// needs: what the secret is called on the page. kind says the same to a
+// program: code (made on the web page), app_password (the same, and only with
+// two-step verification on) or password (such a code if the page offers one,
+// else the usual password). like is a pattern for the whole of it, where the
+// provider's always look the same.
+const FOUR_BY_FOUR = "[a-z]{4}([^a-z]?[a-z]{4}){3}";
+const company = (label, url) => ({
+  label,
+  kind: "password",
+  needs: "客户端专用密码",
+  url,
+  steps: [
+    "登录网页版邮箱，在「设置」里找到客户端或 IMAP/SMTP 那一项，把它开启（没有这一项就要找管理员开）",
+    "页面里能生成「客户端专用密码」的，生成一个复制过来；没有就用邮箱登录密码",
+  ],
+});
+
 const GUIDES = {
+  exmail: company("腾讯企业邮", "https://exmail.qq.com"),
+  qiye163: company("网易企业邮", "https://qiye.163.com"),
+  qiyealiyun: company("阿里企业邮", "https://qiye.aliyun.com"),
+  feishu: company("飞书邮箱", "https://www.feishu.cn/mail"),
+  lark: company("Lark Mail", "https://www.larksuite.com/mail"),
+  sina: { ...company("新浪邮箱", "https://mail.sina.com.cn"), kind: "code", needs: "授权码" },
+  aliyun: company("阿里邮箱", "https://mail.aliyun.com"),
+  "139": { ...company("139 邮箱", "https://mail.10086.cn"), kind: "code", needs: "授权码" },
+  yahoo: {
+    label: "Yahoo Mail",
+    kind: "app_password",
+    needs: "应用专用密码",
+    like: FOUR_BY_FOUR,
+    url: "https://login.yahoo.com/account/security",
+    steps: ["登录上面的网站，在账户安全里找到「应用专用密码」（App password）", "随便起个名字（比如 mail-use），生成后复制过来"],
+  },
+  yahoojp: company("Yahoo!メール", "https://mail.yahoo.co.jp"),
+  fastmail: {
+    label: "Fastmail",
+    kind: "app_password",
+    needs: "应用专用密码",
+    url: "https://app.fastmail.com/settings/security",
+    steps: ["登录上面的网站，在「Privacy & Security」里找到 App passwords", "新建一个，权限要包含 IMAP 和 SMTP，复制过来"],
+  },
   qq: {
+    kind: "code",
+    like: "[a-z]{16}",
     label: "QQ 邮箱",
     needs: "授权码",
     url: "https://wx.mail.qq.com",
@@ -54,6 +116,8 @@ const GUIDES = {
     ],
   },
   "163": {
+    kind: "code",
+    like: "[A-Za-z0-9]{16}",
     label: "163 邮箱",
     needs: "授权码",
     url: "https://mail.163.com",
@@ -64,6 +128,8 @@ const GUIDES = {
     ],
   },
   "126": {
+    kind: "code",
+    like: "[A-Za-z0-9]{16}",
     label: "126 邮箱",
     needs: "授权码",
     url: "https://mail.126.com",
@@ -74,6 +140,8 @@ const GUIDES = {
     ],
   },
   gmail: {
+    kind: "app_password",
+    like: FOUR_BY_FOUR,
     label: "Gmail",
     needs: "应用专用密码",
     url: "https://myaccount.google.com/apppasswords",
@@ -84,6 +152,8 @@ const GUIDES = {
     ],
   },
   icloud: {
+    kind: "app_password",
+    like: FOUR_BY_FOUR,
     label: "iCloud 邮箱",
     needs: "应用专用密码",
     url: "https://account.apple.com",
@@ -94,13 +164,15 @@ const GUIDES = {
     ],
   },
   outlook: {
-    label: "Outlook / Hotmail",
+    label: "微软邮箱（Outlook / Hotmail / Microsoft 365）",
+    kind: "web",
     needs: "应用专用密码",
     url: "https://account.microsoft.com/security",
-    steps: ["微软已经不再允许个人 Outlook/Hotmail 账号用密码登录 IMAP，mail-use 暂时还不支持这类邮箱。"],
+    steps: ["微软不再允许用密码登录 IMAP，只能在网页上授权，mail-use 暂时还不支持这类邮箱。"],
     unsupported: true,
   },
   custom: {
+    kind: "password",
     label: "其他邮箱",
     needs: "授权码",
     url: "",
@@ -129,7 +201,7 @@ function detectProvider(email, serverHost) {
   return "custom";
 }
 
-// { provider, label, needs, url, steps, supported, has_defaults }
+// { provider, label, needs, kind, like?, url, steps, supported, has_defaults }
 function guideFor(emailOrProvider, serverHost) {
   const raw = String(emailOrProvider || "").trim().toLowerCase();
   const provider = raw.includes("@") ? detectProvider(raw, serverHost) : (GUIDES[raw] ? raw : "custom");
@@ -138,6 +210,8 @@ function guideFor(emailOrProvider, serverHost) {
     provider,
     label: g.label,
     needs: g.needs,
+    kind: g.kind,
+    ...(g.like ? { like: g.like } : {}),
     url: g.url,
     steps: g.steps.slice(),
     supported: !g.unsupported,

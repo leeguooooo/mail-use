@@ -122,7 +122,10 @@ async function _accountAdd(ctx, emailArg, opts) {
     }, _printAddResult);
   }
 
-  const plan = setup.planAccount(email, {
+  const { secrets } = require("@mail-use/core");
+  if (opts.store && !secrets.STORES.includes(opts.store)) return ctx.usage(`--store takes one of: ${secrets.STORES.join(", ")}`);
+
+  const plan = await setup.planAddress(email, {
     overrides: { provider: opts.provider, imapHost: opts.imapHost, imapPort: opts.imapPort, smtpHost: opts.smtpHost, smtpPort: opts.smtpPort },
   });
   if (!plan.success) return ctx.respond(plan, _printAddResult);
@@ -150,7 +153,7 @@ async function _accountAdd(ctx, emailArg, opts) {
       return ctx.respond({ success: false, error: "没有输入授权码，已取消", error_code: "cancelled" }, _printAddResult);
     }
     if (interactive) prompt.say("正在验证…");
-    result = await setup.checkAndSave(plan.input, secret, { test: opts.test !== false, force: Boolean(opts.force), description: opts.description || "" });
+    result = await setup.checkAndSave(plan.input, secret, { test: opts.test !== false, force: Boolean(opts.force), description: opts.description || "", store: opts.store || "" });
     if (result.success || result.error_code !== "auth_failed" || i === attempts - 1) break;
     prompt.say(`${result.error}\n请再试一次（还可以试 ${attempts - 1 - i} 次）。`);
   }
@@ -167,6 +170,34 @@ async function _accountAdd(ctx, emailArg, opts) {
   return ctx.respond(result, _printAddResult);
 }
 
+// account plan: what `account add` would do, for a program that has its own
+// window for it. Changes nothing.
+async function _accountPlan(ctx, emailArg) {
+  const setup = require("../cli/account_setup");
+  const { accounts, providerDefaults } = require("@mail-use/core");
+  const email = String(emailArg || "").trim();
+  if (!/^[^@\s]+@[^@\s]+$/.test(email)) return ctx.usage(`Invalid email address: ${email}`);
+  const plan = await setup.planAddress(email);
+  const { label, kind, like, url } = plan.guide;
+  const out = { email, provider: plan.provider, label, kind, ...(like ? { like } : {}), url, source: plan.source, exists: accounts.getAccountByIdOrEmail(email).success };
+  if (!plan.success) return ctx.respond({ success: false, error: plan.error, error_code: plan.error_code, ...(plan.reason ? { reason: plan.reason } : {}), ...out }, _printAddResult);
+  const { imap, smtp } = providerDefaults.resolveAccountConnectionConfig(plan.input);
+  return ctx.respond({ success: true, ...out, imap, smtp }, () => setup.printGuide(email, plan.guide));
+}
+
+async function _accountRemove(ctx, account, opts) {
+  const { accounts, email: mail } = require("@mail-use/core");
+  const found = accounts.getAccountByIdOrEmail(account);
+  if (!found.success) return ctx.respond(found, _printAddResult);
+  const { id, email } = found.account;
+  const result = opts.confirm ? accounts.removeAccount(id) : { success: true, dry_run: true, confirmation_required: true, account: { id, email } };
+  if (opts.confirm && result.success) await mail.forgetAccount(id);
+  return ctx.respond(result, (r) => {
+    process.stderr.write(r.dry_run ? `会删掉 ${email} 的设置和授权码，服务器上的邮件不动。确认请加 --confirm\n` : `已删掉 ${email} 的设置\n`);
+    for (const w of r.warnings || []) process.stderr.write(`${w}\n`);
+  });
+}
+
 function register(program, ctx) {
   const { accounts } = ctx.proxies;
   const accountCmd = program.command("account").description("Account operations");
@@ -181,9 +212,21 @@ function register(program, ctx) {
     .option("--id <id>", "Account id to save under (default: derived from the address)")
     .option("--description <text>", "A note stored with the account")
     .option("--password-stdin", "Read the authorization code / app password from stdin (or set MAIL_USE_PASSWORD)")
+    .option("--store <where>", "Where to keep the code: keychain | bitwarden | file (default: the macOS keychain, elsewhere auth.json)")
     .option("--no-test", "Save without checking the IMAP/SMTP login")
     .option("--force", "Replace an account with the same address")
     .action((email, opts) => _accountAdd(ctx, email, opts));
+
+  accountCmd
+    .command("plan <email>")
+    .description("Say which servers an address has, what kind of code it needs and where to get it; changes nothing")
+    .action((email) => _accountPlan(ctx, email));
+
+  accountCmd
+    .command("remove <account>")
+    .description("Forget an account (id or address) and its code; mail on the server stays")
+    .option("--confirm", "Do it; without this it only says what would go")
+    .action((account, opts) => _accountRemove(ctx, account, opts));
 
   accountCmd
     .command("list")

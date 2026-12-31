@@ -6,7 +6,7 @@
   <a href="README.md">English</a> · <a href="#支持的邮箱">支持的邮箱</a> · <a href="#安装">安装</a> · <a href="#配置邮箱">配置</a> · <a href="#常用命令">常用命令</a>
 </p>
 
-支持 Gmail、QQ、163、Outlook 和其他 IMAP/SMTP 邮箱。配置好账号后，先列出账号，再查看最近的邮件。以下命令不会发送或删除邮件。
+支持 Gmail、QQ、163、iCloud 和其他 IMAP/SMTP 邮箱。配置好账号后，先列出账号，再查看最近的邮件。以下命令不会发送或删除邮件。
 
 ```sh
 mail-use account list --json
@@ -40,7 +40,8 @@ mail-use email recent --format compact --json
 
 ## 支持的邮箱
 
-163 / 126、QQ、Gmail、Outlook / Hotmail，以及任意自建 IMAP+SMTP。
+163 / 126、QQ、Gmail、iCloud、Yahoo、Fastmail、新浪、139，腾讯、网易、阿里、飞书和 Google 的企业邮箱，
+以及其他能用密码登录的 IMAP+SMTP 服务器。不支持 Outlook / Hotmail / Microsoft 365，微软不再接受密码登录。
 
 搜索在各家的行为不一样，CLI 会照实说明：Gmail 走 `X-GM-RAW`，正文由服务端搜；
 QQ、163、Outlook 的 IMAP TEXT 搜索是坏的，`--query` 只能退化成匹配主题和发件人。
@@ -126,13 +127,26 @@ pnpm build:binary
 ## 配置邮箱
 
 ```bash
-mkdir -p ~/.config/mailbox
-cp examples/accounts.example.json ~/.config/mailbox/auth.json
+mail-use account add me@example.com
 ```
+
+它会找到服务器，说明这个邮箱要哪种授权码、去哪里拿。粘贴时不显示，登录成功并读到最近一封邮件的标题后才保存。
+不认识的域名依次查 DNS、Mozilla 的公共邮箱配置库和域名自己公布的配置，对外只发域名。
+微软的邮箱（Outlook、Hotmail、Microsoft 365）要在网页上授权，mail-use 还不支持。
+
+```bash
+mail-use account plan me@example.com --json   # 只查不改，给程序用
+mail-use account remove me@example.com        # 加 --confirm 才真的删
+```
+
+在 Mac 上，授权码存进登录钥匙串，`auth.json` 里只记它的名字。`--store bitwarden` 存进
+[bitwarden-use](https://github.com/leeguooooo/bitwarden-use) 打开的密码库，`--store file` 以明文存进 `auth.json`，
+其他系统默认也是这样。以前加的账号不变，想搬过去就用 `account add --force` 重加一次。
+钥匙串能避免授权码跟着备份和误传的文件出去，挡不住以你的身份运行的程序。
 
 配置文件位置：
 
-- 认证信息：`~/.config/mailbox/auth.json`
+- 账号：`~/.config/mailbox/auth.json`
 - 其他配置：`~/.config/mailbox/config.toml`
 
 ## 和苹果「邮件」互通

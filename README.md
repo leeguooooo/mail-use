@@ -6,7 +6,7 @@
   <a href="README.zh.md">简体中文</a> · <a href="#supported-providers">Providers</a> · <a href="#install">Install</a> · <a href="#configure-accounts">Configure</a> · <a href="#common-commands">Commands</a>
 </p>
 
-Use Gmail, QQ, 163, Outlook or another IMAP/SMTP mailbox. After configuring an account, start with two read-only checks. Both return JSON.
+Use Gmail, QQ, 163, iCloud or another IMAP/SMTP mailbox. After configuring an account, start with two read-only checks. Both return JSON.
 
 ```sh
 mail-use account list --json
@@ -46,7 +46,9 @@ hands on one real thing.
 
 ## Supported providers
 
-163 / 126 · QQ · Gmail · Outlook / Hotmail · any custom IMAP+SMTP server.
+163 / 126 · QQ · Gmail · iCloud · Yahoo · Fastmail · Sina · 139 · company mail at Tencent, NetEase,
+Alibaba, Feishu/Lark and Google · any other IMAP+SMTP server that takes a password.
+Not Outlook / Hotmail / Microsoft 365: Microsoft takes no password any more.
 
 Search behaves differently per provider and the CLI says so: Gmail searches bodies
 server-side via `X-GM-RAW`, while QQ/163/Outlook have broken IMAP TEXT search, so
@@ -154,13 +156,29 @@ Vitest workers can be left behind and hold memory. Check with
 ## Configure accounts
 
 ```bash
-mkdir -p ~/.config/mailbox
-cp examples/accounts.example.json ~/.config/mailbox/auth.json
+mail-use account add me@example.com
 ```
+
+It finds the servers, says which code the mailbox wants and where to get it, reads the code
+without showing it, signs in and reads the newest mail's header, then saves. For a domain it does
+not know it asks DNS, then Mozilla's public list, then the domain itself; only the domain is sent.
+Microsoft mailboxes (Outlook, Hotmail, Microsoft 365) need a sign-in on the web, which mail-use
+does not have yet.
+
+```bash
+mail-use account plan me@example.com --json   # the same without changing anything, for programs
+mail-use account remove me@example.com        # add --confirm to do it
+```
+
+On a Mac the code goes into the login keychain and `auth.json` only names it. `--store bitwarden`
+keeps it in the vault that [bitwarden-use](https://github.com/leeguooooo/bitwarden-use) has open,
+`--store file` in `auth.json` in plaintext, which is also what other systems do. Accounts from
+before stay as they are; `account add --force` moves one. The keychain keeps a code out of backups
+and shared files. It does not stop a program that runs as you.
 
 Config locations:
 
-- Credentials: `~/.config/mailbox/auth.json`
+- Accounts: `~/.config/mailbox/auth.json`
 - Other settings: `~/.config/mailbox/config.toml`
 
 ## Apple Mail, both ways

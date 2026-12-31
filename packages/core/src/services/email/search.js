@@ -145,7 +145,7 @@ async function searchEmails({ query, from = "", subject = "", account_id = "", d
       const host = String((acc && acc.imap && acc.imap.host) || "").toLowerCase();
       const provider = String((acc && acc.provider) || "").toLowerCase();
       const isBrokenSearchProvider = !gmailRaw && (
-        ["163", "qq", "126", "sina", "yeah", "aliyun", "outlook"].includes(provider) ||
+        ["163", "qq", "126", "sina", "yeah", "aliyun", "outlook", "exmail", "qiye163", "qiyealiyun", "139"].includes(provider) ||
         /(?:163|126|qq|sina|yeah|aliyun|mxhichina)\.com|\.qq\.com|outlook\.com/.test(host)
       );
       const hadTextFilter = !gmailRaw && (q || fromQ || subjQ);

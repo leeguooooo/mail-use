@@ -3,6 +3,7 @@ const path = require("path");
 
 const { paths } = require("@mail-use/shared");
 const { resolveAccountConnectionConfig } = require("./provider_defaults");
+const secrets = require("./secrets");
 
 function _readJsonFile(p) {
   try {
@@ -13,7 +14,8 @@ function _readJsonFile(p) {
   }
 }
 
-// auth.json holds plaintext IMAP/SMTP passwords. It must never be readable by
+// auth.json holds IMAP/SMTP passwords in plaintext, or where they are kept
+// instead (secrets.js). It must never be readable by
 // other users: 0600 on create, and chmod afterwards because writeFileSync's
 // mode is ignored when the file already exists.
 const AUTH_FILE_MODE = 0o600;
@@ -137,6 +139,25 @@ function _matchAccountIdOrEmail({ id, acc }, value) {
   return false;
 }
 
+// An account as the IMAP and SMTP clients take it. A password that is kept
+// elsewhere is fetched when somebody signs in, and not to list accounts or
+// to read the cache.
+function _resolved(id, acc) {
+  const conn = resolveAccountConnectionConfig(acc);
+  const out = {
+    id,
+    email: acc.email,
+    provider: acc.provider,
+    password: acc.password,
+    description: acc.description || "",
+    imap: conn.imap,
+    smtp: conn.smtp,
+    raw: acc,
+  };
+  if (acc.password_ref) Object.defineProperty(out, "password", { enumerable: true, get: () => secrets.get(acc.password_ref) });
+  return out;
+}
+
 function getAccountByIdOrEmail(accountIdOrEmail) {
   const loaded = loadAuth();
   if (!loaded.success) return loaded;
@@ -161,20 +182,7 @@ function getAccountByIdOrEmail(accountIdOrEmail) {
     return { success: false, error: `Account not found: ${accountIdOrEmail || ""}` };
   }
 
-  const conn = resolveAccountConnectionConfig(match.acc);
-  return {
-    success: true,
-    account: {
-      id: match.id,
-      email: match.acc.email,
-      provider: match.acc.provider,
-      password: match.acc.password,
-      description: match.acc.description || "",
-      imap: conn.imap,
-      smtp: conn.smtp,
-      raw: match.acc,
-    },
-  };
+  return { success: true, account: _resolved(match.id, match.acc) };
 }
 
 function getAllAccountsResolved() {
@@ -184,17 +192,7 @@ function getAllAccountsResolved() {
   const out = [];
   for (const [id, acc] of Object.entries(auth.accounts || {})) {
     if (!acc || typeof acc !== "object") continue;
-    const conn = resolveAccountConnectionConfig(acc);
-    out.push({
-      id,
-      email: acc.email,
-      provider: acc.provider,
-      password: acc.password,
-      description: acc.description || "",
-      imap: conn.imap,
-      smtp: conn.smtp,
-      raw: acc,
-    });
+    out.push(_resolved(id, acc));
   }
   return { success: true, accounts: out, count: out.length, auth };
 }
@@ -227,6 +225,9 @@ function _portOrNull(v) {
 //
 // An existing account with the same email (or the same explicit id) is an
 // error unless opts.force, which replaces it in place under its old id.
+// opts.store says where the password goes (secrets.js). Without it, it goes
+// where this computer keeps passwords, or into auth.json when that fails;
+// `stored` in the result tells which.
 // The result never contains the password.
 function saveAccount(input, opts = {}) {
   const email = String((input && input.email) || "").trim();
@@ -263,7 +264,15 @@ function saveAccount(input, opts = {}) {
   const taken = new Set(Object.keys(auth.accounts));
   const id = existingId || wantedId || _deriveAccountId(email, provider, taken);
 
-  const entry = { email, password, provider };
+  if (opts.store && !secrets.STORES.includes(opts.store)) return { success: false, error: `Unknown store: ${opts.store}`, error_code: "invalid_argument" };
+  const store = opts.store || secrets.defaultStore();
+  const ref = store === "file" ? null : secrets.put(store, email, password);
+  if (!ref && opts.store && store !== "file") {
+    return { success: false, error: `Could not keep the authorization code in ${store}; nothing was saved`, error_code: "secret_store_failed" };
+  }
+  const old = existingId ? auth.accounts[existingId].password_ref : null;
+
+  const entry = { email, ...(ref ? { password_ref: ref } : { password }), provider };
   if (input.imap_host) {
     entry.imap_host = String(input.imap_host).trim();
     entry.imap_port = imapPort || 993;
@@ -288,19 +297,41 @@ function saveAccount(input, opts = {}) {
   const def = auth.default_account || auth.defaultAccount || "";
   if (!def || !auth.accounts[def]) auth.default_account = id;
 
-  _writeJsonFile(paths.getPathConfig().authJson, auth);
+  try {
+    _writeJsonFile(paths.getPathConfig().authJson, auth);
+  } catch (e) {
+    if (ref) secrets.drop(ref);
+    throw e;
+  }
+  if (old) secrets.drop(old);
 
   const conn = resolveAccountConnectionConfig(entry);
   return {
     success: true,
     replaced: Boolean(existingId),
     is_default: auth.default_account === id,
+    stored: ref ? store : "file",
     account: { id, email, provider, imap_host: conn.imap.host, smtp_host: conn.smtp.host },
   };
 }
 
+// Forget an account and its password. Nothing changes at the mail server.
+function removeAccount(accountIdOrEmail) {
+  const wanted = String(accountIdOrEmail || "").trim();
+  const found = wanted ? getAccountByIdOrEmail(wanted) : { success: false, error: "Missing account" };
+  if (!found.success) return { ...found, error_code: "account_not_found" };
+  const { id, email, raw } = found.account;
+  const { auth } = loadAuth();
+  delete auth.accounts[id];
+  if (auth.default_account === id) auth.default_account = Object.keys(auth.accounts)[0] || "";
+  _writeJsonFile(paths.getPathConfig().authJson, auth);
+  const dropped = secrets.drop(raw.password_ref);
+  return { success: true, account: { id, email }, ...(dropped ? {} : { warnings: [`The authorization code is still in ${raw.password_ref.store}, as "${raw.password_ref.name}"`] }) };
+}
+
 module.exports = {
   saveAccount,
+  removeAccount,
   loadAuth,
   listAccounts,
   getAccountByIdOrEmail,

@@ -225,6 +225,7 @@ function leanResult(result) {
 // like /^Invalid / which would otherwise shadow them.
 const ERROR_CODE_RULES = [
   [/^Account not found/i, "account_not_found"],
+  [/^Cannot read the authorization code from/i, "secret_unavailable"],
   [/^Email not found/i, "email_not_found"],
   [/^Mailbox not found|^Folder not found|does not exist/i, "folder_not_found"],
   // Specific argument-level codes BEFORE the generic /^Invalid / fallback.

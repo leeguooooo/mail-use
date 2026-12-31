@@ -465,6 +465,12 @@ async function withWriteSession(dbPath, fn) {
       getUids({ accountId, folder }) {
         return _cachedUids(h.db, accountId, folder);
       },
+      // Nothing of a removed account may show up in later listings.
+      dropAccount({ accountId }) {
+        for (const [table, column] of [["emails", "account_id"], ["folders", "account_id"], ["accounts", "id"]]) {
+          h.db.run(`DELETE FROM ${table} WHERE ${column} = ?`, [String(accountId)]);
+        }
+      },
       // Drop every cached email of a folder (its UIDVALIDITY changed, so the
       // cached UIDs no longer name the same messages).
       clearFolder({ accountId, folder }) {

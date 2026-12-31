@@ -104,6 +104,31 @@ describe("mail-use account add", () => {
     expect(readAuth(authFile).accounts.y_qq).toBeDefined();
   });
 
+  it("plan says what an address needs and changes nothing", async () => {
+    const { env, authFile } = setup("acct_plan");
+    const before = fs.readFileSync(authFile, "utf8");
+    const plan = async (email, found) => JSON.parse((await cli({ ...env, MAILBOX_TEST_DISCOVER: JSON.stringify(found ?? null) }, ["account", "plan", email])).stdout);
+    expect(await plan("new@qq.com")).toMatchObject({ success: true, provider: "qq", kind: "code", like: "[a-z]{16}", source: "known", exists: false, imap: { host: "imap.qq.com", port: 993 } });
+    expect(await plan("me@qq.com")).toMatchObject({ exists: true });
+    expect(await plan("bob@corp.example", { source: "mx", provider: "exmail" })).toMatchObject({ success: true, provider: "exmail", source: "mx", imap: { host: "imap.exmail.qq.com" } });
+    const own = { source: "ispdb", password: true, imap: { host: "mail.corp.example", port: 993, secure: true }, smtp: { host: "smtp.corp.example", port: 587, secure: false } };
+    expect(await plan("bob@corp.example", own)).toMatchObject({ success: true, provider: "custom", imap: { host: "mail.corp.example" }, smtp: { host: "smtp.corp.example", port: 587, secure: false } });
+    expect(await plan("bob@corp.example", { ...own, password: false })).toMatchObject({ success: false, error_code: "unsupported_provider" });
+    expect(await plan("bob@corp.example", { source: "mx", provider: "outlook" })).toMatchObject({ success: false, error_code: "unsupported_provider" });
+    expect(await plan("bob@corp.example")).toMatchObject({ success: false, reason: "unknown_servers" });
+    expect(fs.readFileSync(authFile, "utf8")).toBe(before);
+  });
+
+  it("remove asks first, then forgets the account and what was cached of it", async () => {
+    const { env, authFile } = setup("acct_remove");
+    expect(JSON.parse((await cli(env, ["account", "remove", "me@qq.com"])).stdout)).toMatchObject({ success: true, dry_run: true });
+    expect(readAuth(authFile).accounts.qq_main).toBeDefined();
+    expect(JSON.parse((await cli(env, ["account", "remove", "me@qq.com", "--confirm"])).stdout)).toEqual({ success: true, account: { id: "qq_main", email: "me@qq.com" } });
+    expect(readAuth(authFile)).toMatchObject({ default_account: "gmail_main", accounts: { gmail_main: { password: "app-pass" } } });
+    expect(readAuth(authFile).accounts.qq_main).toBeUndefined();
+    expect((await cli(env, ["account", "remove", "me@qq.com", "--confirm"])).exitCode).toBe(1);
+  });
+
   it("--help --json describes the command", async () => {
     const { env } = setup("acct_add_help");
     const r = await cli(env, ["account", "add", "--help"]);
