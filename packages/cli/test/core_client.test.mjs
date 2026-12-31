@@ -30,6 +30,10 @@ describe("daemon call timeout", () => {
     // Never shorter than the default.
     expect(_callTimeoutMs("email.searchEmails", { timeout_ms: 1000 })).toBe(60000);
     expect(_callTimeoutMs("email.listEmails", {})).toBe(60000);
+    // a long page needs longer, and so does one far down
+    expect(_callTimeoutMs("email.listEmails", { limit: 500 })).toBe(60000);
+    expect(_callTimeoutMs("email.listEmails", { limit: 2000 })).toBe(210_000);
+    expect(_callTimeoutMs("email.listEmails", { limit: 1000, offset: 1000 })).toBe(210_000);
     // one IMAP command per id on some servers: the deadline scales with the set
     const email_ids = Array.from({ length: 500 }, (_, i) => String(i + 1));
     expect(_callTimeoutMs("email.moveEmails", { email_ids })).toBe(1_060_000);
@@ -83,6 +87,18 @@ describe("daemon connect", () => {
     expect(clients.every((c) => c !== null)).toBe(true);
     expect(new Set(clients).size).toBe(1);
     clients[0].close();
+  });
+
+  it("a list that takes too long says how to ask for less", async () => {
+    process.env.MAILBOX_DAEMON_CALL_TIMEOUT_MS = "50";
+    try {
+      const { makeProxies, _maybeConnect } = freshClient();
+      const client = await _maybeConnect();
+      const r = await makeProxies().email.listEmails({ limit: 10 });
+      client.close();
+      expect(r).toMatchObject({ success: false, error_code: "daemon_timeout" });
+      expect(r.error).toContain("--offset");
+    } finally { delete process.env.MAILBOX_DAEMON_CALL_TIMEOUT_MS; }
   });
 });
 

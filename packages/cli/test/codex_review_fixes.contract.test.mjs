@@ -153,6 +153,10 @@ describe("Codex review fixes (regression)", () => {
     const { inferErrorCode } = await import("@mail-use/shared/src/contract.js");
     expect(inferErrorCode("--date-from value \"foo\" is not a valid date (expected ...)")).toBe("invalid_date");
     expect(inferErrorCode("--limit must be a non-negative number (got -5)")).toBe("invalid_limit");
+    const { _validatePaging } = require("../src/cli/options.js");
+    const tooMany = _validatePaging("20000", "0", { defaultLimit: 100 });
+    expect(tooMany.error).toContain("--offset");
+    expect(inferErrorCode(tooMany.error)).toBe("invalid_limit");
     expect(inferErrorCode("Account not found: x")).toBe("account_not_found");
     // Plain "Invalid X" still maps to the generic argument code:
     expect(inferErrorCode("Invalid email_id")).toBe("invalid_argument");

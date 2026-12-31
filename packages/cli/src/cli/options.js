@@ -23,7 +23,7 @@ function _validatePaging(limitRaw, offsetRaw, { defaultLimit }) {
     return { ok: false, error: `--offset must be a non-negative number (got ${offsetRaw})` };
   }
   if (limit > MAX_RESULT_LIMIT) {
-    return { ok: false, error: `--limit ${limit} exceeds MAILBOX_MAX_LIMIT=${MAX_RESULT_LIMIT}; raise the env var if intentional` };
+    return { ok: false, error: `--limit ${limit} exceeds MAILBOX_MAX_LIMIT=${MAX_RESULT_LIMIT}. Go page by page: --limit ${MAX_RESULT_LIMIT} --offset 0, then --offset ${MAX_RESULT_LIMIT} and so on ('email list' takes --offset, 'email recent' does not)` };
   }
   return { ok: true, limit, offset };
 }
