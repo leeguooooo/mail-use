@@ -102,6 +102,15 @@ To list a whole mailbox, go page by page, one account at a time:
 `--account-id <id> --limit 1000 --offset 0`, then `--offset 1000` and so on until
 fewer than 1000 come back.
 
+Clean up newsletters: count who writes most, preview, and unsubscribe only after
+the user agreed to the list. It contacts the senders, and tells them the address is read.
+
+```bash
+mail-use email senders --account-id <id> --since 90d --json
+mail-use email unsubscribe <latest_gid> <latest_gid> --json            # preview
+mail-use email unsubscribe <latest_gid> <latest_gid> --confirm --json
+```
+
 Filter a specific date range:
 
 ```bash

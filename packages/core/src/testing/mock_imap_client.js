@@ -31,6 +31,7 @@ function _buildSource(m) {
     `Date: ${m.date}`,
   ];
   if (m.listUnsubscribe) headers.push(`List-Unsubscribe: ${m.listUnsubscribe}`);
+  if (m.listUnsubscribePost) headers.push(`List-Unsubscribe-Post: ${m.listUnsubscribePost}`);
   const atts = m.attachments || [];
   if (!atts.length) {
     if (!m.html) return Buffer.from([...headers, "", m.body || ""].join("\n"));

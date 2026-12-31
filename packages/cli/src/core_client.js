@@ -180,6 +180,7 @@ const UNBOUNDED_FNS = new Set([
   "inbox.run",
   "cleanup.plan",
   "cleanup.apply",
+  "email.countSenders",
 ]);
 // Slack between a caller's own deadline and ours, so the daemon's partial
 // result (timed_out:true) arrives before we give up on it.
@@ -247,6 +248,8 @@ function _shouldBypassDaemonForCall(fullName, args) {
   // A running older daemon may still classify mail or delete by category.
   // Always execute the new review-only workflow in the calling CLI/MCP process.
   if (fullName.startsWith("cleanup.") || fullName === "inbox.run") return true;
+  // One request per list, which an older daemon does not know how to make.
+  if (fullName === "email.unsubscribe") return true;
   if (fullName === "email.sendEmail") return _hasOutgoingAttachments(args);
   if (fullName === "email.replyEmail") return Boolean(args && args.dry_run === true) || _hasOutgoingAttachments(args);
   if (fullName === "email.forwardEmail") return Boolean(args && args.dry_run === true);

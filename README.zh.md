@@ -178,8 +178,12 @@ mail-use account list --json
 mail-use email list --unread-only --limit 20 --json
 mail-use email list --account-id my_account_id --from "newsletter" --json
 
-# 查看邮件详情（响应包含 list_unsubscribe，方便一键退订）
+# 查看邮件详情（响应包含 list_unsubscribe）
 mail-use email show 123456 --account-id my_account_id --json
+
+# 谁发得最多；退订（不带 --confirm 只预览）
+mail-use email senders --since 90d --json
+mail-use email unsubscribe my_account_id:INBOX:123456 --json
 
 # 标记已读（建议先 dry-run）
 mail-use email mark 123456 --read --account-id my_account_id --folder INBOX --dry-run --json
