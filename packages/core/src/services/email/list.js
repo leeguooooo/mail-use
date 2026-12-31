@@ -7,7 +7,7 @@ const { withImapClient } = require("../imap");
 const syncDb = require("../../storage/sync_db");
 const { _parseDateInput } = require("./dates");
 const {
-  _normalizeFolder, _listMailboxes, _selectableFoldersFor,
+  _normalizeFolder, _listMailboxes, _isSelectableMailbox, _mailboxFlagSet, _selectableFoldersFor,
   _uidsSortedDesc, _compareDatesDesc, _mapLimit, ACCOUNT_CONCURRENCY,
 } = require("./internals");
 const { _envelopeItem } = require("./items");
@@ -423,12 +423,25 @@ async function listFolders({ account_id } = {}) {
   return withImapClient(acc.account, async (client) => {
     const folders = [];
     for (const mb of await _listMailboxes(client)) {
+      const folderPath = mb.path || mb.name || "";
+      // null = unknown (container folder, or the server refused STATUS).
+      // It must not read as an empty folder.
+      let count = null;
+      if (_isSelectableMailbox(mb)) {
+        try {
+          const st = await client.status(folderPath, { messages: true });
+          if (st && Number.isFinite(st.messages)) count = st.messages;
+        } catch (e) {
+          if (client.usable === false) throw e;
+        }
+      }
       folders.push({
         name: mb.name || mb.path || "",
-        attributes: Array.isArray(mb.flags) ? mb.flags.join(" ") : "",
+        attributes: [..._mailboxFlagSet(mb)].join(" "),
+        special_use: String(mb.specialUse || ""),
         delimiter: mb.delimiter || "/",
-        message_count: 0,
-        path: mb.path || mb.name || "",
+        message_count: count,
+        path: folderPath,
       });
     }
     return {

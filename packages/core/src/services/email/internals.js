@@ -242,6 +242,8 @@ module.exports = {
   _normalizeFolder,
   _gid,
   _listMailboxes,
+  _isSelectableMailbox,
+  _mailboxFlagSet,
   _selectableFoldersFor,
   _gmailAllMailPlan,
   _gmailCanonicalFolder,

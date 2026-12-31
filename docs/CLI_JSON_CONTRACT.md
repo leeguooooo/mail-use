@@ -433,6 +433,7 @@ On error: `{"success": false, "error": "...", "from": "user@example.com"}`.
     {
       "name": "INBOX",
       "attributes": "\\HasNoChildren",
+      "special_use": "\\Inbox",
       "delimiter": "/",
       "message_count": 123,
       "path": "INBOX"
@@ -443,6 +444,10 @@ On error: `{"success": false, "error": "...", "from": "user@example.com"}`.
   "account": "user@example.com"
 }
 ```
+`message_count` comes from one STATUS per folder. It is `null` when unknown: a
+container folder that holds no mail itself, or a folder whose STATUS the server
+refused. `special_use` is the folder's role (`\\Trash`, `\\Junk`, ...), empty for
+ordinary folders.
 
 ### email attachments
 ```json
