@@ -32,6 +32,7 @@
 - Link issues or TODOs and request reviewers for affected areas (operations, services, scripts).
 
 ## Security & Configuration Tips
+- Webhook addresses count as secrets. Write placeholders in docs and templates; `pnpm check:webhooks` (also in CI) fails on usable ones.
 - Never commit secrets; keep `data/` contents (accounts, DBs, logs, attachments) local and gitignored.
 - Use environment variables or `.env` for provider credentials; prefer config templates in `config_templates/` and examples in `examples/`.
 - When debugging, scrub email addresses and tokens from shared logs.

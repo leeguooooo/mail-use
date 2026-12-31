@@ -28,7 +28,7 @@
 
 ```bash
 # 必需的环境变量
-export FEISHU_WEBHOOK="https://open.larksuite.com/open-apis/bot/v2/hook/a56c9638-cb65-4f95-bb11-9eb19e09692a"
+export FEISHU_WEBHOOK="https://open.larksuite.com/open-apis/bot/v2/hook/YOUR_WEBHOOK_TOKEN"
 
 # 可选的 AI/HTTP API 配置
 export OPENAI_API_KEY="sk-xxx"

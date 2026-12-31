@@ -19,6 +19,7 @@
     "build:binary": "node scripts/build_binary.js",
     "test": "pnpm -r --if-present test",
     "lint": "eslint .",
+    "check:webhooks": "node scripts/check-webhooks.mjs",
     "format": "pnpm -r --if-present format",
     "release": "semantic-release",
     "lint:fix": "eslint . --fix"

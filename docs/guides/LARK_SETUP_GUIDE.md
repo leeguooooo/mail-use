@@ -4,7 +4,7 @@
 
 ## ✅ 已完成的配置
 
-- **飞书 Webhook**: `https://open.larksuite.com/open-apis/bot/v2/hook/a56c9638-cb65-4f95-bb11-9eb19e09692a`
+- **飞书 Webhook**: `https://open.larksuite.com/open-apis/bot/v2/hook/YOUR_WEBHOOK_TOKEN`
 - **测试状态**: ✅ 通过（文本和卡片消息都正常）
 - **配置文件**: 已创建 `data/notification_config.json`
 
