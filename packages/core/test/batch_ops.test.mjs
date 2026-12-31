@@ -155,10 +155,10 @@ describe("C10: batch IMAP mutations issue one command per set", () => {
     expect(r.unexpected_missing_ids).toEqual(["102"]);
   });
 
-  it("imap.qq.com gets one uid per MOVE", async () => {
+  it.each(["imap.qq.com", "imap.exmail.qq.com"])("%s gets one uid per MOVE", async (host) => {
     const auth = path.join(process.env.MAILBOX_CONFIG_DIR, "auth.json");
     const cfg = JSON.parse(fs.readFileSync(auth, "utf8"));
-    cfg.accounts.mock_acc.imap_host = "imap.qq.com";
+    cfg.accounts.mock_acc.imap_host = host;
     fs.writeFileSync(auth, JSON.stringify(cfg));
     clearMockCalls();
     const moved = await email.moveEmails({ email_ids: ["101", "102"], target_folder: "Trash", account_id: "mock_acc" });

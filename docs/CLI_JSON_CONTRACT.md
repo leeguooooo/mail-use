@@ -99,6 +99,9 @@ Common shape (superset):
 Notes:
 - Fields vary by source (cache vs live, single vs multi-account).
 - Each email may include `source` (e.g. `cache_sync_db` or `imap_fetch`).
+- `--folder` takes one folder. `all` is refused with `invalid_argument`; use `email search --folder all`.
+- When an account cannot be read, `success` is false, `error` says why and `failed_accounts` lists
+  `{ account, account_id, error }`. `emails` still holds what the other accounts returned.
 - When multiple accounts are merged, `limit`/`offset` apply to the merged list
   after sorting by date.
 - `accounts_info[].fetched` is the count returned in the merged list.
@@ -507,7 +510,7 @@ that was not in the request is gone, the result (per folder group) also has:
 Both fields are absent otherwise, and `success` still describes only the
 requested ids. Another client working on the same folder can also cause this.
 
-On `imap.qq.com` these commands send one id per IMAP command, so large batches
+On `imap.qq.com` and `imap.exmail.qq.com` these commands send one id per IMAP command, so large batches
 take longer.
 
 ### Ids across folders / accounts (mark, delete, move)
