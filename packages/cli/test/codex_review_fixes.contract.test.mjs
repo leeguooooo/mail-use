@@ -219,6 +219,7 @@ describe("Codex review fixes (regression)", () => {
     expect(payload.emails[0].list_unsubscribe).toEqual({
       mailto: "mailto:unsubscribe@example.com",
       http: "https://example.com/unsubscribe",
+      one_click: false,
     });
   });
 });

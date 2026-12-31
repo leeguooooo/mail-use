@@ -218,6 +218,10 @@ mail-use email list --account-id my_account_id --from "newsletter" --json
 # show one email (response includes list_unsubscribe when the header is set)
 mail-use email show 123456 --account-id my_account_id --json
 
+# who writes most, and leaving their lists (a preview until --confirm)
+mail-use email senders --since 90d --json
+mail-use email unsubscribe my_account_id:INBOX:123456 --json
+
 # mark read (use --dry-run to validate first)
 mail-use email mark 123456 --read --account-id my_account_id --folder INBOX --dry-run --json
 mail-use email mark 123456 --read --account-id my_account_id --folder INBOX --confirm --json

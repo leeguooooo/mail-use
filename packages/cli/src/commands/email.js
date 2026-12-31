@@ -598,6 +598,72 @@ function register(program, ctx) {
     });
 
   emailCmd
+    .command("senders")
+    .description("Count emails per sender in one folder, most first (reads the whole folder live; narrow it with --since)")
+    .option("--account-id <id>", "Account id/email (default: all accounts)")
+    .option("--folder <name>", "Folder", "INBOX")
+    .option("--since <s>", "Only emails since (e.g. 90d, YYYY-MM-DD)")
+    .option("--unread-only", "Only count unread")
+    .option("--limit <n>", "How many senders", "50")
+    .action(async (opts) => {
+      const paging = _validatePaging(opts.limit, "0", { defaultLimit: 50 });
+      if (!paging.ok) ctx.usage(paging.error);
+      if (String(opts.folder).trim().toLowerCase() === "all") ctx.usage("'email senders' counts one folder ('mail-use email folders' names them)");
+      const since = _validateDateOpt("--since", opts.since);
+      if (!since.ok) ctx.usage(since.error);
+      const result = await email.countSenders({
+        account_id: opts.accountId || "",
+        folder: opts.folder,
+        date_from: since.expanded || opts.since || "",
+        unread_only: Boolean(opts.unreadOnly),
+        limit: paging.limit,
+      });
+      ctx.respond(result, (r) => {
+        for (const x of r.senders || []) _out(`${x.count}\t${x.unread} unread\t${x.address}\t${x.latest_gid}\n`);
+      });
+    });
+
+  emailCmd
+    .command("unsubscribe")
+    .description("Leave the mailing lists these emails came from: one-click or by mail. Without --confirm it only says what it would do")
+    .argument("<email_ids...>", "UIDs or gids (one email per list is enough)")
+    .option("--account-id <id>", "Required if email_ids are bare UIDs")
+    .option("--folder <name>", "Folder (default: from the gid/cache, else INBOX)")
+    .option("--confirm", "Actually unsubscribe (default: dry-run)")
+    .option("--dry-run")
+    .action(async (ids, opts) => {
+      const refs = await targets.resolveEmailRefsChecked(ctx.proxies.accounts, ids, opts.accountId);
+      if (refs.error || (!refs.accountId && !refs.mixed)) {
+        ctx.usage(refs.error || "Missing --account-id (or pass gids like account_id:uid)");
+      }
+      const dryRun = Boolean(opts.dryRun) || !opts.confirm;
+      const parts = [];
+      for (const [acc, accRefs] of targets.groupRefsByAccount(refs.refs, refs.accountId)) {
+        parts.push(await email.unsubscribe({
+          refs: accRefs.map((r) => ({ id: r.id, folder: opts.folder || r.folder || "" })),
+          account_id: acc,
+          dry_run: dryRun,
+        }));
+      }
+      const { account_id: _account, ...merged } = Object.assign({}, ...parts);
+      const result = parts.length === 1 ? parts[0] : {
+        ...merged,
+        success: parts.every((p) => p.success),
+        results: parts.flatMap((p) => p.results || []),
+        failed_ids: parts.flatMap((p) => p.failed_ids || []),
+      };
+      if ((result.results || []).some((r) => r.status === "would")) _markConfirmationRequired(result, opts, dryRun);
+      ctx.respond(result, (r) => {
+        for (const x of r.results || []) {
+          _out([x.status, x.method, x.from, x.target, x.error].filter(Boolean).join("\t") + "\n");
+          if (x.mail_subject) _out(`  ${x.mail_subject}\n`);
+          if (x.mail_body) _out(`  ${x.mail_body.replace(/\n/g, "\n  ")}\n`);
+        }
+        if (r.confirmation_required) _out(`${r.note}\n${r.confirmation_hint}\n`);
+      });
+    });
+
+  emailCmd
     .command("watch")
     .description("Stream new emails as they arrive (IMAP IDLE). Prints one NDJSON line per match; runs until SIGINT.")
     .argument("[folder]", "Folder to watch", "INBOX")

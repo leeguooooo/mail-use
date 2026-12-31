@@ -8,7 +8,7 @@ const syncDb = require("../../storage/sync_db");
 const { _normalizeFolder, _gid } = require("./internals");
 const { _parseUidList } = require("./batch");
 const { _safeParse, _fetchFullMessages, _loadParsedMessage } = require("./message_source");
-const { _composeBody, _extractListUnsubscribe } = require("./body");
+const { _composeBody, _unsubscribeFields } = require("./body");
 const { _syncDbPath } = require("./cache");
 
 // The per-message fields show/showEmails report, from a fetched message and
@@ -48,7 +48,7 @@ function _messageFields(account, openFolder, msg, parsed, { body_max_len, html_m
     in_reply_to: parsed.inReplyTo || "",
     references: Array.isArray(parsed.references) ? parsed.references.join(" ") : (parsed.references || ""),
     folder: openFolder,
-    list_unsubscribe: _extractListUnsubscribe(parsed),
+    ..._unsubscribeFields(parsed),
   };
 }
 

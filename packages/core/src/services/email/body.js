@@ -237,7 +237,50 @@ function _extractListUnsubscribe(parsed) {
   return null;
 }
 
+// RFC 8058: the sender takes a plain POST to the https address as the wish to
+// leave, with nothing to confirm on a page.
+function _isOneClick(parsed, http) {
+  if (!/^https:/i.test(http || "") || !Array.isArray(parsed.headerLines)) return false;
+  const line = parsed.headerLines.find((h) => h.key === "list-unsubscribe-post");
+  return Boolean(line) && /:\s*List-Unsubscribe=One-Click\s*$/i.test(String(line.line || ""));
+}
+
+const _UNSUBSCRIBE_RE = /unsubscribe|opt[-_ ]?out|退订|退訂|取消订阅|取消訂閱|配信停止|配信解除|購読解除|darse de baja|cancelar (?:la |tu )?suscripci/i;
+const _MAX_LINKS = 3;
+
+// Links in the body that look like the way to leave a list, for mail without
+// the header. A guess from words the sender wrote: only ever shown.
+function _unsubscribeLinks(parsed) {
+  const found = new Set();
+  const add = (raw) => {
+    const url = String(raw || "").trim();
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(url) && url.length <= 2048 && found.size < _MAX_LINKS) found.add(url);
+  };
+  // Cut at each "<a": no pattern runs across the whole of a hostile body.
+  for (const part of String(parsed.html || "").split(/<a(?=\s)/i).slice(1)) {
+    const end = part.search(/<\/a/i);
+    const link = part.slice(0, end < 0 ? 4000 : Math.min(end, 4000));
+    const href = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(link);
+    if (href && _UNSUBSCRIBE_RE.test(link)) add(_decodeAttr(href[1] || href[2] || href[3] || ""));
+  }
+  if (!found.size) {
+    for (const row of String(parsed.text || "").split("\n")) {
+      if (row.length <= 4000 && _UNSUBSCRIBE_RE.test(row)) for (const m of row.match(/https?:\/\/[^\s"'<>()[\]]+/gi) || []) add(m);
+    }
+  }
+  return [...found];
+}
+
+// What show reports about leaving the list a message came from.
+function _unsubscribeFields(parsed) {
+  const header = _extractListUnsubscribe(parsed);
+  if (header) return { list_unsubscribe: { ...header, one_click: _isOneClick(parsed, header.http) } };
+  const links = _unsubscribeLinks(parsed);
+  return { list_unsubscribe: null, ...(links.length ? { unsubscribe_links: links } : {}) };
+}
+
 module.exports = {
+  _unsubscribeFields,
   _stripUrls,
   _htmlToText,
   _composeBody,

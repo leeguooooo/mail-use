@@ -286,6 +286,12 @@ Notes:
   `QB-046193`), ordered as found and de-duplicated. On a batch `show` the array
   is attached per email. Survives `--format compact`.
 
+- `list_unsubscribe` is `{ mailto, http, one_click }` from the List-Unsubscribe
+  header, or `null`. `one_click` is true when the sender also sent
+  `List-Unsubscribe-Post` with an https address. When the header is missing,
+  `unsubscribe_links` (up to 3, absent if none) are links in the body that look
+  like it: a guess, never opened by mail-use.
+
 Batch (`email show <id> <id> ...`, MCP `email_show` with several `ids`):
 ```json
 {
@@ -529,6 +535,44 @@ ordinary folders.
   "failed_ids": []
 }
 ```
+
+### email senders
+Counts per sender in one folder, live, most first.
+```json
+{
+  "success": true,
+  "senders": [
+    { "address": "news@example.com", "name": "News", "count": 42, "unread": 40, "latest": "2025-01-01 12:34:56", "latest_gid": "acc_id:INBOX:123" }
+  ],
+  "total_senders": 1,
+  "total_messages": 42,
+  "folder": "INBOX"
+}
+```
+`latest_gid` can go straight into `email unsubscribe`.
+
+### email unsubscribe
+Without `--confirm` nothing is sent (`dry_run`, `confirmation_required`).
+```json
+{
+  "success": true,
+  "dry_run": false,
+  "results": [
+    { "id": "123", "gid": "acc_id:INBOX:123", "from": "news@example.com", "subject": "Hello", "method": "one_click", "target": "https://example.com/u/1", "status": "done" }
+  ],
+  "failed_ids": [],
+  "account_id": "acc_id"
+}
+```
+- `method`: `one_click` (a POST to `target`, RFC 8058), `mail` (a mail from this
+  account to `target`), `web` (only a page is offered) or `none`.
+- `status`: `would` (dry run), `done`, `failed` (with `error`), `open_page` (not
+  opened; the user has to), `none`.
+- In a dry run, `mail` rows also carry `mail_subject` and, unless it is empty,
+  `mail_body`: the sender of the list wrote both, and they go out from this account.
+- The POST goes only to public hosts over https and follows no redirect. Several
+  emails of one list are told once.
+- `done` means the sender accepted the request, not that it stops writing.
 
 ### Other mail that disappeared (delete, move)
 `email delete` and `email move` compare the folder before and after. If mail
