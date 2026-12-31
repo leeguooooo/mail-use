@@ -5,7 +5,9 @@ const accounts = require("../accounts");
 const { withImapClient } = require("../imap");
 const { _normalizeFolder } = require("./internals");
 const { _findTrashFolder, _existingUids } = require("./trash");
-const { _runBatched, _parseUidList } = require("./batch");
+const {
+  _runBatched, _parseUidList, _moveChunkSize, _allUids, _unexpectedMissing, _missingFields,
+} = require("./batch");
 const { _cacheWrite } = require("./cache");
 
 async function markEmails({ email_ids, mark_as, folder = "INBOX", account_id = "", dry_run = false } = {}) {
@@ -98,16 +100,19 @@ async function deleteEmails({ email_ids, folder = "INBOX", permanent = false, tr
       }
     }
 
-    // Round trips for N uids: one UID SEARCH for existence and one MOVE /
-    // EXPUNGE for the whole set (per 500-uid chunk), plus a SELECT + SEARCH of
-    // the trash only when some uids were already gone. It used to be four
-    // per uid (SELECT, FETCH, SELECT, MOVE).
+    // Round trips for N uids: one UID SEARCH before (existence + snapshot), one
+    // MOVE / EXPUNGE for the whole set (per 500-uid chunk; one per uid on
+    // servers in SINGLE_UID_HOSTS), one UID SEARCH after to catch unrelated
+    // mail that vanished, plus a SELECT + SEARCH of the trash only when some
+    // uids were already gone.
     const { valid } = _parseUidList(ids);
-    const existing = await _existingUids(client, valid);
+    const before = await _allUids(client);
+    const existing = before || await _existingUids(client, valid);
     const present = valid.filter((u) => existing.has(u));
     const outcome = await _runBatched(present, (range) => (permanent
       ? client.messageDelete(range, { uid: true })
-      : client.messageMove(range, trashName, { uid: true })));
+      : client.messageMove(range, trashName, { uid: true })), { chunkSize: _moveChunkSize(acc.account) });
+    const lost = present.length ? await _unexpectedMissing(client, before, present) : [];
 
     // Already-gone uids: a retried delete whose first attempt went through
     // shows up in the trash, which counts as success.
@@ -158,6 +163,7 @@ async function deleteEmails({ email_ids, folder = "INBOX", permanent = false, tr
       total: results.length,
       total_requested: results.length,
       results,
+      ..._missingFields(lost, openFolder),
     };
   });
 }
@@ -258,13 +264,17 @@ async function moveEmails({ email_ids, target_folder, source_folder = "INBOX", a
 
   return withImapClient(acc.account, async (client) => {
     await client.mailboxOpen(src);
-    // One UID SEARCH + one UID MOVE for the set, instead of a MOVE per uid.
+    // UID SEARCH, UID MOVE for the set (per uid on SINGLE_UID_HOSTS), UID SEARCH.
     // The search also catches uids that aren't in the source folder: a MOVE
     // of a missing uid is a silent no-op on the server, which used to be
     // reported as moved.
-    const existing = await _existingUids(client, ids);
+    const before = await _allUids(client);
+    const existing = before || await _existingUids(client, ids);
     const present = ids.filter((u) => existing.has(u));
-    const outcome = await _runBatched(present, (range) => client.messageMove(range, tgt, { uid: true }));
+    const outcome = await _runBatched(present, (range) => client.messageMove(range, tgt, { uid: true }), {
+      chunkSize: _moveChunkSize(acc.account),
+    });
+    const lost = present.length ? await _unexpectedMissing(client, before, present) : [];
     const failed_ids = [];
     const moved_ids = [];
     for (const uid of ids) {
@@ -291,6 +301,7 @@ async function moveEmails({ email_ids, target_folder, source_folder = "INBOX", a
       target_folder: tgt,
       account: acc.account.email,
       failed_ids,
+      ..._missingFields(lost, src),
     };
   });
 }

@@ -490,6 +490,21 @@ On error: `{"success": false, "error": "...", "from": "user@example.com"}`.
 }
 ```
 
+### Other mail that disappeared (delete, move)
+`email delete` and `email move` compare the folder before and after. If mail
+that was not in the request is gone, the result (per folder group) also has:
+```json
+{
+  "unexpected_missing_ids": ["104", "105"],
+  "warnings": ["2 other emails disappeared from \"INBOX\" during this operation. ..."]
+}
+```
+Both fields are absent otherwise, and `success` still describes only the
+requested ids. Another client working on the same folder can also cause this.
+
+On `imap.qq.com` these commands send one id per IMAP command, so large batches
+take longer.
+
 ### Ids across folders / accounts (mark, delete, move)
 `email mark` / `email delete` / `email move` (and MCP `email_mark` /
 `email_delete` / `email_move`) group explicit ids by account, then by folder

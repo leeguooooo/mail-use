@@ -61,4 +61,49 @@ function _parseUidList(ids) {
   return { valid, invalid };
 }
 
-module.exports = { _runBatched, _parseUidList };
+// imap.qq.com: after one UID MOVE for a long list with gaps, unrelated mail
+// between the listed UIDs disappeared from the folder (UID SEARCH and EXISTS
+// both dropped it), although the tagged reply was OK. Moving one UID per
+// command did not show this, so QQ never gets a UID set.
+const SINGLE_UID_HOSTS = new Set(["imap.qq.com"]);
+
+function _moveChunkSize(account) {
+  const host = String((account && account.imap && account.imap.host) || "").trim().toLowerCase();
+  return SINGLE_UID_HOSTS.has(host) ? 1 : UID_CHUNK;
+}
+
+// Every UID in the selected mailbox, or null when the server did not say.
+async function _allUids(client) {
+  const hits = await client.search({ all: true }, { uid: true });
+  return Array.isArray(hits) ? new Set(hits.map(Number)) : null;
+}
+
+// UIDs that were there before a move/delete, were not part of the request and
+// are gone now. Best effort: the command itself already ran, so a failure
+// here must not turn it into an error.
+async function _unexpectedMissing(client, before, requested) {
+  if (!before) return [];
+  try {
+    const after = await _allUids(client);
+    if (!after) return [];
+    const asked = new Set((requested || []).map(Number));
+    return [...before].filter((u) => !after.has(u) && !asked.has(u)).sort((a, b) => a - b).map(String);
+  } catch {
+    return [];
+  }
+}
+
+function _missingFields(ids, folder) {
+  if (!ids.length) return {};
+  return {
+    unexpected_missing_ids: ids,
+    warnings: [
+      `${ids.length} other emails disappeared from "${folder}" during this operation. ` +
+        "Another client may have moved them, or the server may have dropped them. Check the folder before continuing.",
+    ],
+  };
+}
+
+module.exports = {
+  _runBatched, _parseUidList, _moveChunkSize, _allUids, _unexpectedMissing, _missingFields,
+};
