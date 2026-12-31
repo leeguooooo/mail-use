@@ -99,6 +99,9 @@ Common shape (superset):
 Notes:
 - Fields vary by source (cache vs live, single vs multi-account).
 - Each email may include `source` (e.g. `cache_sync_db` or `imap_fetch`).
+- `--folder` takes one folder. `all` is refused with `invalid_argument`; use `email search --folder all`.
+- When an account cannot be read, `success` is false, `error` says why and `failed_accounts` lists
+  `{ account, account_id, error }`. `emails` still holds what the other accounts returned.
 - When multiple accounts are merged, `limit`/`offset` apply to the merged list
   after sorting by date.
 - `accounts_info[].fetched` is the count returned in the merged list.

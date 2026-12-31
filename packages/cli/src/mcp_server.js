@@ -78,7 +78,11 @@ function buildServer() {
       with_preview: z.number().int().min(1).max(2000).optional().describe("If set, fetch a plain-text body preview of N chars per email."),
       include_account_unread: z.boolean().optional().describe("Also compute account_unread_total (unread across all folders)."),
     },
-  }, async (args) => _toolResult(await email.listEmails({
+  }, async (args) => _toolResult(String(args.folder || "").trim().toLowerCase() === "all" ? {
+    success: false,
+    error: "email_list lists one folder. Use email_search with folder=all and a filter such as date_from=7d.",
+    error_code: "invalid_argument",
+  } : await email.listEmails({
     account_id: args.account_id || "",
     folder: args.folder || "INBOX",
     limit: args.limit || 100,

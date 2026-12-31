@@ -149,19 +149,16 @@ function register(program, ctx) {
     .option("--date-from <s>", "Filter from date (YYYY-MM-DD, ISO, or relative 7d/24h/today)")
     .option("--since <s>", "Alias of --date-from (e.g. --since 7d, --since today)")
     .option("--date-to <s>", "Filter to date (YYYY-MM-DD or ISO)")
-    .option("--folder <name>", "Folder (currently only INBOX is supported here; use 'email search' for cross-folder)", "INBOX")
+    .option("--folder <name>", "One folder ('mail-use email folders' names them; use 'email search --folder all' to look through all)", "INBOX")
     .option("--with-preview <n>", "Also fetch a body preview of N chars per email (one extra IMAP fetch, capped at 50 emails)")
     .option("--account-unread", "Also compute account_unread_total (unread across all folders; one STATUS per folder on live)")
     .option("--live", "Force live IMAP (no cache)")
     .action(async (opts) => {
       if (opts.since && !opts.dateFrom) opts.dateFrom = opts.since; // --since is sugar for --date-from
-      // 'email list' is INBOX-only by design; warn instead of silently collapsing
-      // a cross-folder request so the user knows to reach for 'email search'.
-      if (opts.folder && String(opts.folder).toLowerCase() !== "inbox") {
-        process.stderr.write(
-          `mail-use: 'email list' is INBOX-only; folder "${opts.folder}" was treated as INBOX. ` +
-            `Use 'email search --folder ${opts.folder}' for cross-folder.\n`
-        );
+      // The core opens INBOX for "all". Refuse it here: mail of the inbox must
+      // not pass for that of every folder.
+      if (String(opts.folder).trim().toLowerCase() === "all") {
+        ctx.usage("'email list' lists one folder. Use 'email search --folder all' with a filter such as --date-from 7d.");
       }
       const paging = _validatePaging(opts.limit, opts.offset, { defaultLimit: 100 });
       if (!paging.ok) ctx.usage(paging.error);

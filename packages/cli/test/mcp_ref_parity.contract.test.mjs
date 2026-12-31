@@ -58,6 +58,13 @@ describe("MCP gid resolution matches the CLI", () => {
     return { isError: r.isError, payload: JSON.parse(r.content[0].text) };
   }
 
+  it("email_list refuses folder=all instead of answering with the inbox", async () => {
+    const r = await tool("email_list", { folder: "all", live: true });
+    expect(r.isError).toBe(true);
+    expect(r.payload.emails).toBeUndefined();
+    expect(r.payload.error).toMatch(/email_search/);
+  });
+
   // Multi-account gids are fine now (grouped per account). What still fails:
   // a bare uid next to them (ambiguous_account), and an explicit account that
   // conflicts with a gid's account (account_mismatch).

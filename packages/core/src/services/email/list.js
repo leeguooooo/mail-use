@@ -389,8 +389,15 @@ async function listEmails({
     ? accountTotals.reduce((s, v) => s + Number(v || 0), 0)
     : null;
 
+  const failed_accounts = results
+    .filter((r) => !r.success)
+    .map((r) => ({ account: r.account.email || "", account_id: r.account.id || "", error: r.error || "fetch failed" }));
+
   const out = {
     success: ok.length === results.length,
+    ...(failed_accounts.length
+      ? { error: failed_accounts.map((f) => `${f.account || f.account_id}: ${f.error}`).join("; "), failed_accounts }
+      : {}),
     emails,
     total_in_folder,
     unread_count,
