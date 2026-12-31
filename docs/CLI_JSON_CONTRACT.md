@@ -510,7 +510,7 @@ that was not in the request is gone, the result (per folder group) also has:
 Both fields are absent otherwise, and `success` still describes only the
 requested ids. Another client working on the same folder can also cause this.
 
-On `imap.qq.com` these commands send one id per IMAP command, so large batches
+On `imap.qq.com` and `imap.exmail.qq.com` these commands send one id per IMAP command, so large batches
 take longer.
 
 ### Ids across folders / accounts (mark, delete, move)

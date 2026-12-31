@@ -64,8 +64,9 @@ function _parseUidList(ids) {
 // imap.qq.com: after one UID MOVE for a long list with gaps, unrelated mail
 // between the listed UIDs disappeared from the folder (UID SEARCH and EXISTS
 // both dropped it), although the tagged reply was OK. Moving one UID per
-// command did not show this, so QQ never gets a UID set.
-const SINGLE_UID_HOSTS = new Set(["imap.qq.com"]);
+// command did not show this, so QQ never gets a UID set. Nor does Tencent's
+// mail for companies, where it was not seen but may well be the same.
+const SINGLE_UID_HOSTS = new Set(["imap.qq.com", "imap.exmail.qq.com"]);
 
 function _moveChunkSize(account) {
   const host = String((account && account.imap && account.imap.host) || "").trim().toLowerCase();
