@@ -185,8 +185,17 @@ const UNBOUNDED_FNS = new Set([
 // result (timed_out:true) arrives before we give up on it.
 const TIMEOUT_MARGIN_MS = 15_000;
 
+// Moves and deletes can cost one IMAP command per message (imap.qq.com), so
+// their deadline grows with the number of ids.
+const PER_ID_FNS = new Set(["email.moveEmails", "email.deleteEmails"]);
+const PER_ID_TIMEOUT_MS = 2_000;
+
 function _callTimeoutMs(fullName, args) {
   if (UNBOUNDED_FNS.has(fullName)) return 0;
+  if (PER_ID_FNS.has(fullName) && CALL_TIMEOUT_MS > 0) {
+    const n = args && Array.isArray(args.email_ids) ? args.email_ids.length : 0;
+    return CALL_TIMEOUT_MS + n * PER_ID_TIMEOUT_MS;
+  }
   const own = args && args.timeout_ms != null ? Number(args.timeout_ms) : NaN;
   if (Number.isFinite(own)) {
     if (own <= 0) return 0; // the caller asked for no limit

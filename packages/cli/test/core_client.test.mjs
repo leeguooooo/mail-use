@@ -30,6 +30,11 @@ describe("daemon call timeout", () => {
     // Never shorter than the default.
     expect(_callTimeoutMs("email.searchEmails", { timeout_ms: 1000 })).toBe(60000);
     expect(_callTimeoutMs("email.listEmails", {})).toBe(60000);
+    // one IMAP command per id on some servers: the deadline scales with the set
+    const email_ids = Array.from({ length: 500 }, (_, i) => String(i + 1));
+    expect(_callTimeoutMs("email.moveEmails", { email_ids })).toBe(1_060_000);
+    expect(_callTimeoutMs("email.deleteEmails", { email_ids })).toBe(1_060_000);
+    expect(_callTimeoutMs("email.markEmails", { email_ids })).toBe(60000);
   });
 });
 

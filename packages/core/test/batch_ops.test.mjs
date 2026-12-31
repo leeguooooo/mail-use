@@ -81,8 +81,9 @@ describe("C10: batch IMAP mutations issue one command per set", () => {
     expect(ops("messageMove")).toHaveLength(1);
     expect(ops("messageMove")[0].range).toBe("101:102");
     expect(ops("fetchOne")).toHaveLength(0);
-    // one existence search in INBOX, one in Trash for the missing uids
-    expect(ops("search")).toHaveLength(2);
+    // INBOX before and after, plus one in Trash for the missing uids
+    expect(ops("search")).toHaveLength(3);
+    expect(r).not.toHaveProperty("unexpected_missing_ids");
     expect(getMailbox("mock_acc", "INBOX").messages.map((m) => m.uid)).toEqual([103]);
   });
 
@@ -126,6 +127,43 @@ describe("C10: batch IMAP mutations issue one command per set", () => {
     const r = await email.flagEmail({ email_id: "102", set_flag: true, flag_type: "flagged", folder: "INBOX", account_id: "mock_acc" });
     expect(r.success).toBe(false);
     expect(r.error).toMatch(/rejected/);
+  });
+
+  // The server takes 102 along with 101 and 103 and still answers OK.
+  function dropBystander(op) {
+    setMockFailure(op, (range) => {
+      if (_uidMatcher(range)(101)) {
+        const inbox = getMailbox("mock_acc", "INBOX");
+        inbox.messages = inbox.messages.filter((m) => m.uid !== 102);
+      }
+      return false;
+    });
+  }
+
+  it("move reports mail that vanished without being requested", async () => {
+    dropBystander("messageMove");
+    const r = await email.moveEmails({ email_ids: ["101", "103"], target_folder: "Trash", account_id: "mock_acc" });
+    expect(r.moved_count).toBe(2);
+    expect(r.unexpected_missing_ids).toEqual(["102"]);
+    expect(r.warnings[0]).toMatch(/1 other emails disappeared from "INBOX"/);
+  });
+
+  it.each([[false, "messageMove"], [true, "messageDelete"]])("delete (permanent=%s) reports it too", async (permanent, op) => {
+    dropBystander(op);
+    const r = await email.deleteEmails({ email_ids: ["101", "103"], permanent, account_id: "mock_acc" });
+    expect(r.deleted_count).toBe(2);
+    expect(r.unexpected_missing_ids).toEqual(["102"]);
+  });
+
+  it("imap.qq.com gets one uid per MOVE", async () => {
+    const auth = path.join(process.env.MAILBOX_CONFIG_DIR, "auth.json");
+    const cfg = JSON.parse(fs.readFileSync(auth, "utf8"));
+    cfg.accounts.mock_acc.imap_host = "imap.qq.com";
+    fs.writeFileSync(auth, JSON.stringify(cfg));
+    clearMockCalls();
+    const moved = await email.moveEmails({ email_ids: ["101", "102"], target_folder: "Trash", account_id: "mock_acc" });
+    expect(moved.moved_count).toBe(2);
+    expect(ops("messageMove").map((c) => c.range)).toEqual(["101", "102"]);
   });
 
   it("a failing move batch is retried per uid", async () => {
