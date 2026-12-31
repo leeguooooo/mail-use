@@ -67,7 +67,7 @@ describe("daemon connect", () => {
     // Short path: unix socket paths are capped at ~104 bytes on macOS.
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "mu-"));
     process.env.MAILBOX_DAEMON_SOCKET = path.join(dir, "d.sock");
-    server = net.createServer((c) => { c.on("error", () => {}); });
+    server = net.createServer((c) => { c.on("error", () => {}); c.resume(); });
     await new Promise((r) => { server.listen(process.env.MAILBOX_DAEMON_SOCKET, r); });
   });
 
