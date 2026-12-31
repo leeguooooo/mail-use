@@ -100,7 +100,7 @@ async function unsubscribe({ refs = [], account_id = "", dry_run = true } = {}) 
     results.push(row);
     if (way.method === "none") { row.status = "none"; continue; }
     if (way.method === "web") { row.status = "open_page"; continue; }
-    if (dry_run) { row.status = "would"; if (mail) row.mail_subject = mail.subject; continue; }
+    if (dry_run) { row.status = "would"; if (mail) Object.assign(row, { mail_subject: mail.subject, ...(mail.body ? { mail_body: mail.body } : {}) }); continue; }
     // Several mails of one list: it is told once.
     const key = `${way.method} ${way.target} ${mail ? mail.subject + mail.body : ""}`;
     if (!did.has(key)) {

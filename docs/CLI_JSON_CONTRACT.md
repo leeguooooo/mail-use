@@ -568,6 +568,8 @@ Without `--confirm` nothing is sent (`dry_run`, `confirmation_required`).
   account to `target`), `web` (only a page is offered) or `none`.
 - `status`: `would` (dry run), `done`, `failed` (with `error`), `open_page` (not
   opened; the user has to), `none`.
+- In a dry run, `mail` rows also carry `mail_subject` and, unless it is empty,
+  `mail_body`: the sender of the list wrote both, and they go out from this account.
 - The POST goes only to public hosts over https and follows no redirect. Several
   emails of one list are told once.
 - `done` means the sender accepted the request, not that it stops writing.

@@ -654,7 +654,11 @@ function register(program, ctx) {
       };
       if ((result.results || []).some((r) => r.status === "would")) _markConfirmationRequired(result, opts, dryRun);
       ctx.respond(result, (r) => {
-        for (const x of r.results || []) _out([x.status, x.method, x.from, x.target, x.error].filter(Boolean).join("\t") + "\n");
+        for (const x of r.results || []) {
+          _out([x.status, x.method, x.from, x.target, x.error].filter(Boolean).join("\t") + "\n");
+          if (x.mail_subject) _out(`  ${x.mail_subject}\n`);
+          if (x.mail_body) _out(`  ${x.mail_body.replace(/\n/g, "\n  ")}\n`);
+        }
         if (r.confirmation_required) _out(`${r.note}\n${r.confirmation_hint}\n`);
       });
     });

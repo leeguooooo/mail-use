@@ -1,12 +1,17 @@
+import fs from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
 const { _unsubscribeFields } = require("../src/services/email/body.js");
 const { _safeParse } = require("../src/services/email/message_source.js");
-const { _postOneClick, _publicLookup, _parseMailto, _isPrivate, _wayOut } = require("../src/services/email/unsubscribe.js");
+const { _postOneClick, _publicLookup, _parseMailto, _isPrivate, _wayOut, unsubscribe } = require("../src/services/email/unsubscribe.js");
+
+const { getMailbox, resetMockState } = require("../src/testing/mock_store.js");
 
 const fields = async (headers, body = "Hi", type = "text/plain") =>
   _unsubscribeFields(await _safeParse(Buffer.from([...headers, `Content-Type: ${type}; charset=utf-8`, "", body].join("\n"))));
@@ -48,6 +53,36 @@ describe("the way out", () => {
     expect(_parseMailto("mailto:u@example.com?cc=boss@example.com&subject=a%0D%0ABcc:%20x@example.com"))
       .toEqual({ to: "u@example.com", subject: "a Bcc: x@example.com", body: "" });
     for (const bad of ["mailto:a@example.com,b@example.com", "mailto:a@example.com%0D%0AX: y", "mailto:%zz", "https://example.com"]) expect(_parseMailto(bad)).toBeNull();
+  });
+});
+
+describe("the preview", () => {
+  const KEYS = ["MAILBOX_INTERNAL_TEST_MODE", "MAILBOX_CONFIG_DIR", "MAILBOX_DATA_DIR"];
+  const saved = {};
+  let root;
+  beforeEach(() => {
+    for (const k of KEYS) saved[k] = process.env[k];
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "mu-unsub-core-"));
+    process.env.MAILBOX_INTERNAL_TEST_MODE = "1";
+    process.env.MAILBOX_CONFIG_DIR = root;
+    process.env.MAILBOX_DATA_DIR = root;
+    fs.writeFileSync(path.join(root, "auth.json"), JSON.stringify({ version: 1, accounts: { mock_acc: { email: "mock@example.com", password: "mock", provider: "mock" } }, default_account: "mock_acc" }));
+    resetMockState();
+  });
+  afterEach(() => {
+    resetMockState();
+    for (const k of KEYS) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const preview = async (header) => {
+    getMailbox("mock_acc", "INBOX").messages[0].listUnsubscribe = header;
+    return (await unsubscribe({ refs: [{ id: "101", folder: "INBOX" }], account_id: "mock_acc" })).results[0];
+  };
+
+  it("shows the whole mail that would go out from the user's account", async () => {
+    expect(await preview("<mailto:u@example.com?subject=stop&body=I%20agree%0Ato%20pay>"))
+      .toMatchObject({ status: "would", target: "u@example.com", mail_subject: "stop", mail_body: "I agree\nto pay" });
+    expect(await preview("<mailto:u@example.com>")).not.toHaveProperty("mail_body");
   });
 });
 
