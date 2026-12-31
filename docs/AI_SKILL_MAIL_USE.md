@@ -98,6 +98,10 @@ mail-use email list --unread-only --limit 20 --json
 `--limit` applies to the merged list across accounts when no `--account-id` is provided.
 `accounts_info[].fetched` reflects the returned count per account (after merge).
 
+To list a whole mailbox, go page by page, one account at a time:
+`--account-id <id> --limit 1000 --offset 0`, then `--offset 1000` and so on until
+fewer than 1000 come back.
+
 Filter a specific date range:
 
 ```bash

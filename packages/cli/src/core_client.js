@@ -190,11 +190,22 @@ const TIMEOUT_MARGIN_MS = 15_000;
 const PER_ID_FNS = new Set(["email.moveEmails", "email.deleteEmails"]);
 const PER_ID_TIMEOUT_MS = 2_000;
 
+// A long page takes a server that answers slowly longer than the default (163
+// and QQ need over a minute for 2000 mails). Without an account every mailbox is
+// read up to the end of the page, so the offset counts too.
+const PAGED_FNS = new Set(["email.listEmails", "email.searchEmails"]);
+const LIST_FREE_ROWS = 500;
+const PER_ROW_TIMEOUT_MS = 100;
+
 function _callTimeoutMs(fullName, args) {
   if (UNBOUNDED_FNS.has(fullName)) return 0;
   if (PER_ID_FNS.has(fullName) && CALL_TIMEOUT_MS > 0) {
     const n = args && Array.isArray(args.email_ids) ? args.email_ids.length : 0;
     return CALL_TIMEOUT_MS + n * PER_ID_TIMEOUT_MS;
+  }
+  if (fullName === "email.listEmails" && CALL_TIMEOUT_MS > 0) {
+    const rows = Number((args && args.limit) || 0) + Number((args && args.offset) || 0);
+    return CALL_TIMEOUT_MS + Math.max(0, rows - LIST_FREE_ROWS) * PER_ROW_TIMEOUT_MS;
   }
   const own = args && args.timeout_ms != null ? Number(args.timeout_ms) : NaN;
   if (Number.isFinite(own)) {
@@ -280,7 +291,8 @@ function _wrapNamespace(nsName, load) {
             // same search in-process doubles the wait and the IMAP load, so
             // report it; only an unreachable/broken daemon falls back.
             if (e && e.code === "daemon_timeout") {
-              return { success: false, error: msg, error_code: "daemon_timeout" };
+              const pages = PAGED_FNS.has(fullName) ? ". Ask for fewer at a time: a smaller --limit, and --offset for the next page" : "";
+              return { success: false, error: msg + pages, error_code: "daemon_timeout" };
             }
             if (process.env.MAILBOX_DAEMON_DEBUG) process.stderr.write(`mail-use: daemon call ${fullName} failed: ${msg}; falling back to direct\n`);
           }
