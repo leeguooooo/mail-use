@@ -1,12 +1,11 @@
 # 🚀 飞书 Webhook 邮件监控快速设置指南
 
-你的飞书 webhook 已经测试成功！现在可以快速设置完整的邮件监控系统。
+准备好你自己的飞书 webhook 地址，就可以设置邮件监控。
 
-## ✅ 已完成的配置
+## 先准备好
 
-- **飞书 Webhook**: `https://open.larksuite.com/open-apis/bot/v2/hook/a56c9638-cb65-4f95-bb11-9eb19e09692a`
-- **测试状态**: ✅ 通过（文本和卡片消息都正常）
-- **配置文件**: 已创建 `data/notification_config.json`
+- **飞书 Webhook**: `https://open.larksuite.com/open-apis/bot/v2/hook/YOUR_WEBHOOK_TOKEN`，把末尾换成你自己的
+- **配置文件**: `data/notification_config.json`，webhook 地址写在这里，不要提交到仓库
 
 ## 🎯 下一步操作
 

@@ -43,6 +43,9 @@ jobs:
       - name: Release asset names
         run: sh scripts/test-release-assets.sh
 
+      - name: No usable webhook addresses
+        run: node --test scripts/check-webhooks.test.mjs && pnpm check:webhooks
+
       - name: Lint
         run: pnpm lint
 

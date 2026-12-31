@@ -69,7 +69,7 @@ uv run python scripts/test_n8n_api.py
 | 配置项 | 值 |
 |--------|-----|
 | n8n URL | `https://n8n.ifoodme.com` |
-| 飞书 Webhook | `https://open.larksuite.com/open-apis/bot/v2/hook/a56c9638-cb65-4f95-bb11-9eb19e09692a` |
+| 飞书 Webhook | `https://open.larksuite.com/open-apis/bot/v2/hook/YOUR_WEBHOOK_TOKEN` |
 | 脚本路径 | `/path/to/mail-use` |
 | Python 路径 | 自动添加到 PYTHONPATH |
 
