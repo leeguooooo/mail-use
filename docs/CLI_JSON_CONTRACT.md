@@ -32,6 +32,38 @@ Captured date: 2026-02-01
 }
 ```
 
+### account plan
+`account plan <email>` says what `account add` would do and changes nothing.
+```json
+{
+  "success": true,
+  "email": "user@example.com",
+  "provider": "exmail",
+  "label": "腾讯企业邮",
+  "kind": "password",
+  "url": "https://exmail.qq.com",
+  "source": "mx",
+  "exists": false,
+  "imap": { "host": "imap.exmail.qq.com", "port": 993, "secure": true },
+  "smtp": { "host": "smtp.exmail.qq.com", "port": 465, "secure": true }
+}
+```
+- `kind`: `code` (made on the provider's page), `app_password` (the same, needs two-step verification),
+  `password` (such a code where the page offers one, else the usual password), `web` (not supported).
+- `like`, where present, is a pattern for the whole code.
+- `unconfirmed`: true where the provider is known but nobody has seen it work yet (Sina).
+- `source`: `known`, `mx`, `ispdb`, `domain`, or empty when nothing was found.
+- Otherwise `success` is false with `error_code` `unsupported_provider`, or `reason` `unknown_servers`.
+
+### account add
+Adds to the account: `stored` (`keychain`, `bitwarden`, `file`) and `latest` (`{ subject, date }` of the newest
+mail in the inbox, or null). A failed sign-in has a `reason`: `needs_app_password`, `imap_off`,
+`blocked_for_now`, `refused` (the server does not say why), `no_such_server`, `unreachable`, `unreadable`.
+`error_code` `secret_store_failed`: the place named with `--store` did not take the code, nothing was saved.
+
+### account remove
+Without `--confirm`: `{ "success": true, "dry_run": true, "confirmation_required": true, "account": { "id", "email" } }`.
+
 ### account test-connection
 ```json
 {

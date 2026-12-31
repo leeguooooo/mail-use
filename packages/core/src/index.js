@@ -10,5 +10,7 @@ module.exports = {
   get sync() { return require("./services/sync"); },
   get appleMail() { return require("./services/apple_mail"); },
   get authCodeGuide() { return require("./services/auth_code_guide"); },
+  get autoconfig() { return require("./services/autoconfig"); },
+  get secrets() { return require("./services/secrets"); },
   get providerDefaults() { return require("./services/provider_defaults"); },
 };

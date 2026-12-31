@@ -40,7 +40,9 @@ async function withImapClient(account, fn, opts = {}) {
   }
 }
 
-async function testConnection(account, folder) {
+// opts.latest: read the newest mail's header too, as proof that mail can be
+// read and not only counted.
+async function testConnection(account, folder, opts = {}) {
   const openFolder = String(folder || "INBOX") || "INBOX";
   return withImapClient(account, async (client) => {
     const lock = typeof client.getMailboxLock === "function" ? await client.getMailboxLock(openFolder) : null;
@@ -66,6 +68,11 @@ async function testConnection(account, folder) {
         if (process.env.MAILBOX_DAEMON_DEBUG) process.stderr.write(`mail-use: STATUS UNSEEN failed for ${account.email}/${openFolder}: ${unreadError}\n`);
       }
       const out = { success: true, total_emails: total, unread_emails: unseen };
+      if (opts.latest) {
+        const msg = total > 0 ? await client.fetchOne(String(total), { envelope: true }) : null;
+        const env = msg && msg.envelope;
+        out.latest = env ? { subject: String(env.subject || ""), date: env.date ? new Date(env.date).toISOString() : "" } : null;
+      }
       if (unreadError) { out.unread_emails_unavailable = true; out.unread_emails_error = unreadError; }
       return out;
     } finally {

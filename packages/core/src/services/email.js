@@ -12,7 +12,11 @@ const { sendEmail, replyEmail, forwardEmail } = require("./email/send");
 const { downloadAttachments } = require("./email/attachments");
 const { watchFolder } = require("./email/watch");
 
+// Drop what is cached of an account that is no longer configured.
+const forgetAccount = (accountId) => require("./email/cache")._cacheWrite((s) => s.dropAccount({ accountId }));
+
 module.exports = {
+  forgetAccount,
   listEmails,
   searchEmails,
   showEmail,

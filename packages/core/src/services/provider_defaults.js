@@ -1,3 +1,6 @@
+// Both over implicit TLS, on the usual ports.
+const _tls = (imap_host, smtp_host) => ({ imap_host, imap_port: 993, imap_secure: true, smtp_host, smtp_port: 465, smtp_secure: true });
+
 const DEFAULTS = {
   "163": {
     imap_host: "imap.163.com",
@@ -51,6 +54,18 @@ const DEFAULTS = {
     smtp_port: 587,
     smtp_secure: false,
   },
+  sina: _tls("imap.sina.com", "smtp.sina.com"),
+  aliyun: _tls("imap.aliyun.com", "smtp.aliyun.com"),
+  "139": _tls("imap.139.com", "smtp.139.com"),
+  yahoo: _tls("imap.mail.yahoo.com", "smtp.mail.yahoo.com"),
+  yahoojp: _tls("imap.mail.yahoo.co.jp", "smtp.mail.yahoo.co.jp"),
+  fastmail: _tls("imap.fastmail.com", "smtp.fastmail.com"),
+  // Company mail: the address has the company's own domain.
+  exmail: _tls("imap.exmail.qq.com", "smtp.exmail.qq.com"),
+  qiye163: _tls("imap.qiye.163.com", "smtp.qiye.163.com"),
+  qiyealiyun: _tls("imap.qiye.aliyun.com", "smtp.qiye.aliyun.com"),
+  feishu: _tls("imap.feishu.cn", "smtp.feishu.cn"),
+  lark: _tls("imap.larksuite.com", "smtp.larksuite.com"),
 };
 
 function normalizeProvider(provider) {
