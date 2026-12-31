@@ -14,6 +14,8 @@ const usable = {
 
 test('finds a usable address and says where', () => {
   for (const [kind, url] of Object.entries(usable)) assert.deepEqual(find(`first\nHOOK="${url}"`), [{ line: 2, kind }]);
+  assert.equal(find(usable.Slack.replace('slack.com', 'slack-gov.com')).length, 1);
+  assert.equal(find(usable.Discord.replace('/api/', '/api/v10/')).length, 1);
 });
 
 test('leaves placeholders alone', () => {

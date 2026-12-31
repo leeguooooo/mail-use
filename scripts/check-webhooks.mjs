@@ -10,8 +10,8 @@ const KINDS = [
   ['Lark / Feishu', new RegExp(`open-apis/bot/(?:v2/)?hook/(?:${UUID}|[0-9a-z]{32})`, 'i')],
   ['WeCom', new RegExp(`webhook/send\\?key=${UUID}`, 'i')],
   ['DingTalk', /robot\/send\?access_token=[0-9a-f]{64}/i],
-  ['Slack', /hooks\.slack\.com\/(?:services|workflows)\/T[0-9A-Z]{6,}\/[0-9A-Z]{6,}\/[0-9A-Za-z/]{16,}/],
-  ['Discord', /discord(?:app)?\.com\/api\/webhooks\/\d{15,}\/[\w-]{40,}/],
+  ['Slack', /hooks\.slack(?:-gov)?\.com\/(?:services|workflows)\/T[0-9A-Z]{6,}\/[0-9A-Z]{6,}\/[0-9A-Za-z/]{16,}/],
+  ['Discord', /discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d{15,}\/[\w-]{40,}/],
 ];
 
 export const find = (text) =>
