@@ -35,7 +35,7 @@ async function watchFolder({ account_id, folder = "INBOX", filter = {}, onEvent 
 
   // An unhandled 'error' event would crash the process. The 'close' handler
   // below is what reports the disconnect; this only keeps the error handled.
-  const client = createImapClient(acc.account, {
+  const client = createImapClient(await require("../microsoft").authorize(acc.account), {
     onError: (err) => {
       if (process.env.MAILBOX_DEBUG) process.stderr.write(`mail-use: watch connection error for ${acc.account.email}: ${(err && err.message) || err}\n`);
     },

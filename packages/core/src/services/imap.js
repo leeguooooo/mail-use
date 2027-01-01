@@ -22,7 +22,7 @@ async function withImapClient(account, fn, opts = {}) {
 
   // Without a listener a socket 'error' is an uncaught exception that takes
   // the process down; the failing command rejects on its own anyway.
-  const client = createImapClient(account, {
+  const client = createImapClient(await require("./microsoft").authorize(account), {
     onError: (err) => {
       if (process.env.MAILBOX_DEBUG) process.stderr.write(`mail-use: imap connection error for ${account.email}: ${(err && err.message) || err}\n`);
     },

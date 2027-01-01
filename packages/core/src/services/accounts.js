@@ -233,7 +233,9 @@ function saveAccount(input, opts = {}) {
   const email = String((input && input.email) || "").trim();
   const password = input && input.password != null ? String(input.password) : "";
   if (!email || !/^[^@\s]+@[^@\s]+$/.test(email)) return { success: false, error: `Invalid email address: ${email}`, error_code: "invalid_argument" };
-  if (!password) return { success: false, error: "Missing password", error_code: "invalid_argument" };
+  const microsoft = !!opts.microsoftCache;
+  if (microsoft && (input.provider !== "outlook" || opts.store !== "keychain" || input.imap_host || input.smtp_host)) return { success: false, error_code: "invalid_argument", error: "Invalid Microsoft account configuration" };
+  if (!microsoft && !password) return { success: false, error: "Missing password", error_code: "invalid_argument" };
   const provider = String((input && input.provider) || "custom").trim().toLowerCase() || "custom";
 
   const imapPort = _portOrNull(input.imap_port);
@@ -266,13 +268,13 @@ function saveAccount(input, opts = {}) {
 
   if (opts.store && !secrets.STORES.includes(opts.store)) return { success: false, error: `Unknown store: ${opts.store}`, error_code: "invalid_argument" };
   const store = opts.store || secrets.defaultStore();
-  const ref = store === "file" ? null : secrets.put(store, email, password);
+  const ref = store === "file" ? null : secrets.put(store, email, opts.microsoftCache || password);
   if (!ref && opts.store && store !== "file") {
     return { success: false, error: `Could not keep the authorization code in ${store}; nothing was saved`, error_code: "secret_store_failed" };
   }
-  const old = existingId ? auth.accounts[existingId].password_ref : null;
+  const old = existingId ? auth.accounts[existingId].microsoft || auth.accounts[existingId].password_ref : null;
 
-  const entry = { email, ...(ref ? { password_ref: ref } : { password }), provider };
+  const entry = { email, ...(microsoft ? { microsoft: ref } : ref ? { password_ref: ref } : { password }), provider };
   if (input.imap_host) {
     entry.imap_host = String(input.imap_host).trim();
     entry.imap_port = imapPort || 993;
@@ -325,8 +327,9 @@ function removeAccount(accountIdOrEmail) {
   delete auth.accounts[id];
   if (auth.default_account === id) auth.default_account = Object.keys(auth.accounts)[0] || "";
   _writeJsonFile(paths.getPathConfig().authJson, auth);
-  const dropped = secrets.drop(raw.password_ref);
-  return { success: true, account: { id, email }, ...(dropped ? {} : { warnings: [`The authorization code is still in ${raw.password_ref.store}, as "${raw.password_ref.name}"`] }) };
+  const kept = raw.microsoft || raw.password_ref;
+  const dropped = secrets.drop(kept);
+  return { success: true, account: { id, email }, ...(dropped ? {} : { warnings: [`The authorization code is still in ${kept.store}, as "${kept.name}"`] }) };
 }
 
 module.exports = {

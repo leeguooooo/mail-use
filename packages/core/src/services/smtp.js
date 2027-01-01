@@ -7,10 +7,7 @@ function _buildTransportOptions(account) {
     host: account.smtp.host,
     port,
     secure,
-    auth: {
-      user: account.email,
-      pass: account.password,
-    },
+    auth: require("./microsoft").auth(account, true),
     tls: {
       rejectUnauthorized: !_allowInsecureTls(),
       minVersion: "TLSv1.2",
@@ -37,7 +34,7 @@ function _createTransport(account) {
     return createMockSmtpTransport();
   }
   const nodemailer = require("nodemailer");
-  return nodemailer.createTransport(_buildTransportOptions(account));
+  return require("./microsoft").authorize(account).then(resolved => nodemailer.createTransport(_buildTransportOptions(resolved)));
 }
 
 async function testConnection(account) {
@@ -51,7 +48,7 @@ async function testConnection(account) {
     return { success: false, error: "Missing SMTP host" };
   }
 
-  const transporter = _createTransport(account);
+  const transporter = await _createTransport(account);
 
   try {
     await transporter.verify();
@@ -62,7 +59,7 @@ async function testConnection(account) {
 }
 
 async function sendMail({ account, to, cc, bcc, subject, text, html, attachments, headers }) {
-  const transporter = _createTransport(account);
+  const transporter = await _createTransport(account);
 
   const info = await transporter.sendMail({
     from: account.email,

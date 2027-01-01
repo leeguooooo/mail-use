@@ -180,6 +180,9 @@ async function _accountPlan(ctx, emailArg) {
   const plan = await setup.planAddress(email);
   const { label, kind, like, unconfirmed, url } = plan.guide;
   const out = { email, provider: plan.provider, label, kind, ...(like ? { like } : {}), ...(unconfirmed ? { unconfirmed } : {}), url, source: plan.source, exists: accounts.getAccountByIdOrEmail(email).success };
+  if (process.env.MAIL_USE_BROWSER_AUTH === "1" && plan.provider === "outlook" && require("@mail-use/core").microsoft.configured()) {
+    return ctx.respond({ success: true, email, provider: "outlook", kind: "microsoft_oauth", exists: out.exists }, () => process.stderr.write("Run mail-use account microsoft <email> to sign in with your browser.\n"));
+  }
   if (!plan.success) return ctx.respond({ success: false, error: plan.error, error_code: plan.error_code, ...(plan.reason ? { reason: plan.reason } : {}), ...out }, _printAddResult);
   const { imap, smtp } = providerDefaults.resolveAccountConnectionConfig(plan.input);
   return ctx.respond({ success: true, ...out, imap, smtp }, () => setup.printGuide(email, plan.guide));
@@ -201,6 +204,14 @@ async function _accountRemove(ctx, account, opts) {
 function register(program, ctx) {
   const { accounts } = ctx.proxies;
   const accountCmd = program.command("account").description("Account operations");
+  accountCmd
+    .command("microsoft <email>")
+    .description("Sign in to Outlook or Microsoft 365 in a browser on macOS")
+    .option("--force", "Replace an existing entry for this email")
+    .action(async (email, opts) => {
+      const result = await require("@mail-use/core").microsoft.login(email.trim(), Boolean(opts.force));
+      return ctx.respond(result, r => process.stderr.write((r.success ? "Microsoft mailbox connected." : r.error) + "\n"));
+    });
   accountCmd
     .command("add [email]")
     .description("Add a mailbox: detects the provider, explains where to get the authorization code, checks it, saves it")

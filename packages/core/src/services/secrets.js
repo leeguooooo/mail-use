@@ -114,4 +114,11 @@ function drop(ref) {
   return keeper.drop(ref.name);
 }
 
-module.exports = { STORES, defaultStore, put, get, drop };
+// Renew only a cache already stored for this account. Never fall back to a file.
+function updateKeychain(ref, email, value) {
+  if (ref.store !== "keychain" || !keychain.get(ref.name) || !keychain.put(ref.name, email, value)) return false;
+  _known.set(ref.store + " " + ref.name, value);
+  return true;
+}
+
+module.exports = { updateKeychain, STORES, defaultStore, put, get, drop };

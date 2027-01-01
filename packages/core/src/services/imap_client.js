@@ -25,7 +25,7 @@ function createImapClient(account, { onError } = {}) {
     port,
     secure,
     doSTARTTLS: secure ? undefined : true,
-    auth: { user: account.email, pass: account.password },
+    auth: require("./microsoft").auth(account),
     tls: { rejectUnauthorized: !_allowInsecureTls(), minVersion: "TLSv1.2" },
     logger: false,
     // A caller with a hard deadline (account setup checks) passes timeouts so
