@@ -4,6 +4,7 @@
 // static bundler able to see every module.
 module.exports = {
   get accounts() { return require("./services/accounts"); },
+  get microsoft() { return require("./services/microsoft"); },
   get imap() { return require("./services/imap"); },
   get smtp() { return require("./services/smtp"); },
   get email() { return require("./services/email"); },

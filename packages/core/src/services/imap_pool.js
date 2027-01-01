@@ -184,7 +184,7 @@ class AccountPool {
   }
 
   async _build() {
-    const client = _buildClient(this.account);
+    const client = _buildClient(await require("./microsoft").authorize(this.account));
     let timeoutId;
     const timeout = new Promise((_, reject) => {
       timeoutId = setTimeout(() => reject(new Error(`IMAP connect timeout (${CONNECT_TIMEOUT_MS}ms) for ${this.account.email}`)), CONNECT_TIMEOUT_MS);

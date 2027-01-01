@@ -5,6 +5,7 @@
   "main": "src/index.js",
   "license": "MIT",
   "dependencies": {
+    "@azure/msal-node": "^7.2.6",
     "@mail-use/shared": "workspace:*",
     "imapflow": "^2.1.2",
     "mailparser": "^3.9.32",
