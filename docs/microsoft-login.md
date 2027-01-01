@@ -1,6 +1,6 @@
 # Microsoft mailbox sign-in on macOS
 
-This is an opt-in preview. It needs an Entra public client ID in `MAIL_USE_MICROSOFT_CLIENT_ID` for both the CLI and the background service. Configure a desktop redirect to `http://localhost` and allow both organizational and personal Microsoft accounts. Do not create a client secret.
+This opt-in preview uses the registered mail-use public client. To use your own registration, set `MAIL_USE_MICROSOFT_CLIENT_ID` for both the CLI and the background service. Configure a desktop redirect to `http://localhost` and allow both organizational and personal Microsoft accounts. Do not create a client secret.
 
 Run `mail-use account microsoft you@example.org` in a terminal. The default browser opens Microsoft's sign-in page. Check the account and the requested permissions before approving. The client asks for delegated IMAP access and SMTP sending. MSAL also requests offline access to renew the session. The mailbox must allow IMAP. If the organization disables SMTP AUTH, the mailbox can still receive mail.
 

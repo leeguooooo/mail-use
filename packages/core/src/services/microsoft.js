@@ -5,7 +5,8 @@ const { promisify } = require("node:util");
 const secrets = require("./secrets");
 const { _isTestMode, _allowInsecureTls } = require("./env");
 const scopes = ["https://outlook.office.com/IMAP.AccessAsUser.All", "https://outlook.office.com/SMTP.Send"];
-const clientId = () => process.env.MAIL_USE_MICROSOFT_CLIENT_ID || "";
+// Public application identifier for the native browser flow. No client secret.
+const clientId = () => process.env.MAIL_USE_MICROSOFT_CLIENT_ID ?? "536740ff-997b-4aec-a6b0-876a46213f2f";
 const configured = () => process.platform === "darwin" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(clientId());
 const error = () => new Error("Microsoft sign-in failed. Run mail-use account microsoft again.");
 const tokenKey = Symbol("Microsoft access");
